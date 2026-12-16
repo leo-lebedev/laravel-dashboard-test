@@ -4,6 +4,7 @@ RUN apk add --no-cache \
     git \
     unzip \
     libzip-dev \
+    sqlite-dev \
     icu-dev \
     oniguruma-dev \
     nodejs \
