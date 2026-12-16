@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { watchDebounced } from '@vueuse/core';
+import { ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { create, destroy, edit, index } from '@/routes/clients';
+import { paginationLabel } from '@/lib/format';
+
+type Client = {
+    id: number;
+    name: string;
+    company: string | null;
+    email: string | null;
+    phone: string | null;
+    orders_count: number;
+};
+
+type Paginated<T> = {
+    data: T[];
+    links: { url: string | null; label: string; active: boolean }[];
+};
+
+const props = defineProps<{
+    clients: Paginated<Client>;
+    filters: { search?: string };
+}>();
+
+const page = usePage();
+const can = (permission: string) =>
+    page.props.auth.permissions.includes(permission);
+
+const search = ref(props.filters.search ?? '');
+
+watchDebounced(
+    search,
+    (value) => {
+        router.get(
+            index().url,
+            { search: value || undefined },
+            { preserveState: true },
+        );
+    },
+    { debounce: 400 },
+);
+
+defineOptions({
+    layout: {
+        breadcrumbs: [{ title: 'Клиенты', href: '/clients' }],
+    },
+});
+
+const deleteTarget = ref<Client | null>(null);
+
+function remove(client: Client) {
+    deleteTarget.value = client;
+}
+
+function confirmRemove() {
+    if (deleteTarget.value) {
+        router.delete(destroy(deleteTarget.value.id).url);
+    }
+    deleteTarget.value = null;
+}
+</script>
+
+<template>
+    <Head title="Клиенты" />
+
+    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+        <div class="flex items-center justify-between">
+            <Heading title="Клиенты" description="Управление базой клиентов" />
+            <Button v-if="can('clients.create')" as-child>
+                <Link :href="create().url">Добавить клиента</Link>
+            </Button>
+        </div>
+
+        <div class="flex gap-2">
+            <Input
+                v-model="search"
+                placeholder="Поиск по имени, компании или email..."
+                class="max-w-sm"
+            />
+        </div>
+
+        <div class="overflow-hidden rounded-xl border">
+            <table class="w-full text-sm">
+                <thead class="bg-muted/50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium">Имя</th>
+                        <th class="px-4 py-3 font-medium">Компания</th>
+                        <th class="px-4 py-3 font-medium">Email</th>
+                        <th class="px-4 py-3 font-medium">Телефон</th>
+                        <th class="px-4 py-3 font-medium">Заказы</th>
+                        <th class="px-4 py-3 text-right font-medium">
+                            Действия
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="client in clients.data"
+                        :key="client.id"
+                        class="border-t"
+                    >
+                        <td class="px-4 py-3">{{ client.name }}</td>
+                        <td class="px-4 py-3">{{ client.company ?? '—' }}</td>
+                        <td class="px-4 py-3">{{ client.email ?? '—' }}</td>
+                        <td class="px-4 py-3">{{ client.phone ?? '—' }}</td>
+                        <td class="px-4 py-3">{{ client.orders_count }}</td>
+                        <td class="px-4 py-3 text-right">
+                            <div class="flex justify-end gap-2">
+                                <Button
+                                    v-if="can('clients.edit')"
+                                    variant="outline"
+                                    size="sm"
+                                    as-child
+                                >
+                                    <Link :href="edit(client.id).url"
+                                        >Редактировать</Link
+                                    >
+                                </Button>
+                                <Button
+                                    v-if="can('clients.delete')"
+                                    variant="destructive"
+                                    size="sm"
+                                    @click="remove(client)"
+                                >
+                                    Удалить
+                                </Button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="clients.data.length === 0">
+                        <td
+                            colspan="6"
+                            class="px-4 py-8 text-center text-muted-foreground"
+                        >
+                            Клиенты не найдены.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <ConfirmDialog
+            :open="deleteTarget !== null"
+            :title="`Удалить «${deleteTarget?.name}»?`"
+            description="Это действие нельзя отменить."
+            confirm-text="Удалить"
+            @update:open="(v) => !v && (deleteTarget = null)"
+            @confirm="confirmRemove"
+        />
+
+        <div v-if="clients.links.length > 3" class="flex flex-wrap gap-1">
+            <Button
+                v-for="link in clients.links"
+                :key="link.label"
+                variant="outline"
+                size="sm"
+                :disabled="!link.url"
+                :class="{ 'bg-primary text-primary-foreground': link.active }"
+                @click="link.url && router.get(link.url)"
+                >{{ paginationLabel(link.label) }}</Button
+            >
+        </div>
+    </div>
+</template>

@@ -1,0 +1,176 @@
+<script lang="ts" setup>
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { watchDebounced } from '@vueuse/core';
+import { ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { create, index, show } from '@/routes/orders';
+import { formatDate, formatPrice, paginationLabel } from '@/lib/format';
+import { orderStatusLabel, orderStatusVariant } from '@/lib/orderStatus';
+
+type Order = {
+    id: number;
+    status: string;
+    total: string;
+    created_at: string;
+    client: { id: number; name: string; company: string | null } | null;
+    user: { id: number; name: string } | null;
+};
+
+type Paginated<T> = {
+    data: T[];
+    links: { url: string | null; label: string; active: boolean }[];
+};
+
+const props = defineProps<{
+    orders: Paginated<Order>;
+    statuses: string[];
+    filters: { search?: string; status?: string };
+}>();
+
+const page = usePage();
+const can = (permission: string) =>
+    page.props.auth.permissions.includes(permission);
+
+const search = ref(props.filters.search ?? '');
+const status = ref(props.filters.status || 'all');
+
+const statusVariant = orderStatusVariant;
+
+defineOptions({
+    layout: {
+        breadcrumbs: [{ title: 'Заказы', href: '/orders' }],
+    },
+});
+
+function applyFilters() {
+    router.get(
+        index().url,
+        {
+            search: search.value || undefined,
+            status: status.value === 'all' ? undefined : status.value,
+        },
+        { preserveState: true },
+    );
+}
+
+watchDebounced(search, applyFilters, { debounce: 400 });
+</script>
+
+<template>
+    <Head title="Заказы" />
+
+    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+        <div class="flex items-center justify-between">
+            <Heading
+                description="Управление заказами клиентов"
+                title="Заказы"
+            />
+            <Button v-if="can('orders.create')" as-child>
+                <Link :href="create().url">Новый заказ</Link>
+            </Button>
+        </div>
+
+        <div class="flex gap-2">
+            <Input
+                v-model="search"
+                class="max-w-sm"
+                placeholder="Поиск по клиенту..."
+            />
+            <Select v-model="status" @update:model-value="applyFilters">
+                <SelectTrigger class="w-40">
+                    <SelectValue placeholder="Все статусы" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Все статусы</SelectItem>
+                    <SelectItem v-for="s in statuses" :key="s" :value="s">
+                        {{ orderStatusLabel(s) }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+        </div>
+
+        <div class="overflow-hidden rounded-xl border">
+            <table class="w-full text-sm">
+                <thead class="bg-muted/50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium">#</th>
+                        <th class="px-4 py-3 font-medium">Клиент</th>
+                        <th class="px-4 py-3 font-medium">Менеджер</th>
+                        <th class="px-4 py-3 font-medium">Статус</th>
+                        <th class="px-4 py-3 font-medium">Сумма</th>
+                        <th class="px-4 py-3 font-medium">Дата</th>
+                        <th class="px-4 py-3 text-right font-medium">
+                            Действия
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="order in orders.data"
+                        :key="order.id"
+                        class="border-t"
+                    >
+                        <td class="px-4 py-3 font-mono text-xs">
+                            #{{ order.id }}
+                        </td>
+                        <td class="px-4 py-3">
+                            {{ order.client?.name ?? '—' }}
+                        </td>
+                        <td class="px-4 py-3">{{ order.user?.name ?? '—' }}</td>
+                        <td class="px-4 py-3">
+                            <Badge
+                                :variant="
+                                    statusVariant[order.status] ?? 'secondary'
+                                "
+                            >
+                                {{ orderStatusLabel(order.status) }}
+                            </Badge>
+                        </td>
+                        <td class="px-4 py-3">
+                            {{ formatPrice(order.total) }}
+                        </td>
+                        <td class="px-4 py-3">
+                            {{ formatDate(order.created_at) }}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <Button as-child size="sm" variant="outline">
+                                <Link :href="show(order.id).url">Просмотр</Link>
+                            </Button>
+                        </td>
+                    </tr>
+                    <tr v-if="orders.data.length === 0">
+                        <td
+                            class="px-4 py-8 text-center text-muted-foreground"
+                            colspan="7"
+                        >
+                            Заказы не найдены.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-if="orders.links.length > 3" class="flex flex-wrap gap-1">
+            <Button
+                v-for="link in orders.links"
+                :key="link.label"
+                :class="{ 'bg-primary text-primary-foreground': link.active }"
+                :disabled="!link.url"
+                size="sm"
+                variant="outline"
+                @click="link.url && router.get(link.url)"
+                >{{ paginationLabel(link.label) }}
+            </Button>
+        </div>
+    </div>
+</template>

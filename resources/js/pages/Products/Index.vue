@@ -1,0 +1,199 @@
+<script setup lang="ts">
+import { Head, Link, router } from '@inertiajs/vue3';
+import { watchDebounced } from '@vueuse/core';
+import { ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import Heading from '@/components/Heading.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { create, destroy, edit, index } from '@/routes/products';
+import { usePage } from '@inertiajs/vue3';
+import { formatPrice, paginationLabel } from '@/lib/format';
+
+type Product = {
+    id: number;
+    name: string;
+    sku: string;
+    price: string;
+    stock: number;
+    is_active: boolean;
+};
+
+type Paginated<T> = {
+    data: T[];
+    links: { url: string | null; label: string; active: boolean }[];
+};
+
+const props = defineProps<{
+    products: Paginated<Product>;
+    filters: { search?: string };
+}>();
+
+const page = usePage();
+const can = (permission: string) =>
+    page.props.auth.permissions.includes(permission);
+
+const search = ref(props.filters.search ?? '');
+
+watchDebounced(
+    search,
+    (value) => {
+        router.get(
+            index().url,
+            { search: value || undefined },
+            { preserveState: true },
+        );
+    },
+    { debounce: 400 },
+);
+
+defineOptions({
+    layout: {
+        breadcrumbs: [{ title: 'Товары', href: '/products' }],
+    },
+});
+
+const deleteTarget = ref<Product | null>(null);
+
+function remove(product: Product) {
+    deleteTarget.value = product;
+}
+
+function confirmRemove() {
+    if (deleteTarget.value) {
+        router.delete(destroy(deleteTarget.value.id).url);
+    }
+    deleteTarget.value = null;
+}
+</script>
+
+<template>
+    <Head title="Товары" />
+
+    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+        <div class="flex items-center justify-between">
+            <Heading
+                title="Товары"
+                description="Управление каталогом товаров"
+            />
+            <Button v-if="can('products.create')" as-child>
+                <Link :href="create().url">Добавить товар</Link>
+            </Button>
+        </div>
+
+        <div class="flex gap-2">
+            <Input
+                v-model="search"
+                placeholder="Поиск по названию или SKU..."
+                class="max-w-sm"
+            />
+        </div>
+
+        <div class="overflow-hidden rounded-xl border">
+            <table class="w-full text-sm">
+                <thead class="bg-muted/50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium">Название</th>
+                        <th class="px-4 py-3 font-medium">SKU</th>
+                        <th class="px-4 py-3 font-medium">Цена</th>
+                        <th class="px-4 py-3 font-medium">Остаток</th>
+                        <th class="px-4 py-3 font-medium">Статус</th>
+                        <th class="px-4 py-3 text-right font-medium">
+                            Действия
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="product in products.data"
+                        :key="product.id"
+                        class="border-t"
+                    >
+                        <td class="px-4 py-3">{{ product.name }}</td>
+                        <td class="px-4 py-3 font-mono text-xs">
+                            {{ product.sku }}
+                        </td>
+                        <td class="px-4 py-3">
+                            {{ formatPrice(product.price) }}
+                        </td>
+                        <td class="px-4 py-3">
+                            <Badge
+                                :variant="
+                                    product.stock <= 5
+                                        ? 'destructive'
+                                        : 'secondary'
+                                "
+                            >
+                                {{ product.stock }}
+                            </Badge>
+                        </td>
+                        <td class="px-4 py-3">
+                            <Badge
+                                :variant="
+                                    product.is_active ? 'default' : 'outline'
+                                "
+                            >
+                                {{
+                                    product.is_active ? 'Активен' : 'Неактивен'
+                                }}
+                            </Badge>
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <div class="flex justify-end gap-2">
+                                <Button
+                                    v-if="can('products.edit')"
+                                    variant="outline"
+                                    size="sm"
+                                    as-child
+                                >
+                                    <Link :href="edit(product.id).url"
+                                        >Редактировать</Link
+                                    >
+                                </Button>
+                                <Button
+                                    v-if="can('products.delete')"
+                                    variant="destructive"
+                                    size="sm"
+                                    @click="remove(product)"
+                                >
+                                    Удалить
+                                </Button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="products.data.length === 0">
+                        <td
+                            colspan="6"
+                            class="px-4 py-8 text-center text-muted-foreground"
+                        >
+                            Товары не найдены.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <ConfirmDialog
+            :open="deleteTarget !== null"
+            :title="`Удалить «${deleteTarget?.name}»?`"
+            description="Это действие нельзя отменить."
+            confirm-text="Удалить"
+            @update:open="(v) => !v && (deleteTarget = null)"
+            @confirm="confirmRemove"
+        />
+
+        <div v-if="products.links.length > 3" class="flex flex-wrap gap-1">
+            <Button
+                v-for="link in products.links"
+                :key="link.label"
+                variant="outline"
+                size="sm"
+                :disabled="!link.url"
+                :class="{ 'bg-primary text-primary-foreground': link.active }"
+                @click="link.url && router.get(link.url)"
+                >{{ paginationLabel(link.label) }}</Button
+            >
+        </div>
+    </div>
+</template>
