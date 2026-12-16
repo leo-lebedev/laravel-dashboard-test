@@ -1,14 +1,3 @@
-# ---------- Stage 1: build frontend assets ----------
-FROM node:22-alpine AS assets
-WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN npm ci
-COPY resources ./resources
-COPY vite.config.ts tsconfig.json ./
-COPY public ./public
-RUN npm run build
-
-# ---------- Stage 2: PHP runtime ----------
 FROM php:8.3-cli-alpine
 
 RUN apk add --no-cache \
@@ -17,6 +6,8 @@ RUN apk add --no-cache \
     libzip-dev \
     icu-dev \
     oniguruma-dev \
+    nodejs \
+    npm \
     && docker-php-ext-install pdo pdo_sqlite mbstring intl zip bcmath \
     && rm -rf /var/cache/apk/*
 
@@ -25,16 +16,21 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist
+RUN composer install --no-dev --prefer-dist --no-interaction
+
+COPY package.json package-lock.json* ./
+RUN npm ci
 
 COPY . .
-COPY --from=assets /app/public/build ./public/build
 
-RUN composer dump-autoload --optimize \
-    && php artisan package:discover --ansi
+# Generate Wayfinder types (requires artisan + vendor), then build assets
+RUN cp .env.example .env \
+    && php artisan key:generate --force \
+    && php artisan wayfinder:generate --with-form \
+    && npm run build
 
-# SQLite database file
-RUN touch database/database.sqlite
+RUN rm -f .env \
+    && touch database/database.sqlite
 
 EXPOSE 10000
 
