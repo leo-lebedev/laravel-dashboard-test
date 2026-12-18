@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, Package, ShoppingCart, UserCog, Users } from '@lucide/vue';
+import {
+    BarChart3,
+    LayoutGrid,
+    Package,
+    ShoppingCart,
+    UserCog,
+    Users,
+} from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -18,6 +25,7 @@ import { index as clientsIndex } from '@/routes/clients';
 import { index as ordersIndex } from '@/routes/orders';
 import { index as productsIndex } from '@/routes/products';
 import { index as usersIndex } from '@/routes/users';
+import { index as reportsIndex } from '@/routes/reports';
 import type { NavItem } from '@/types';
 
 const page = usePage();
@@ -54,6 +62,12 @@ const allNavItems: (NavItem & { permission: string })[] = [
         href: usersIndex(),
         icon: UserCog,
         permission: 'users.view',
+    },
+    {
+        title: 'Отчёты',
+        href: reportsIndex(),
+        icon: BarChart3,
+        permission: 'reports.view',
     },
 ];
 

@@ -24,6 +24,11 @@ class DashboardController extends Controller
             ],
             'recentOrders' => Order::with('client:id,name')->latest()->limit(5)->get(),
             'ordersByStatus' => Order::selectRaw('status, count(*) as count')->groupBy('status')->pluck('count', 'status'),
+            'lowStockProducts' => Product::query()
+                ->where('stock', '<=', 5)
+                ->orderBy('stock')
+                ->limit(5)
+                ->get(['id', 'name', 'sku', 'stock']),
         ]);
     }
 }

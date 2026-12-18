@@ -3,7 +3,10 @@
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,12 +40,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::put('orders/{order}', [OrderController::class, 'update'])->middleware('permission:orders.edit')->name('orders.update');
         Route::delete('orders/{order}', [OrderController::class, 'destroy'])->middleware('permission:orders.delete')->name('orders.destroy');
+        Route::post('orders/{order}/payments', [PaymentController::class, 'store'])->middleware('permission:orders.edit')->name('orders.payments.store');
+        Route::delete('payments/{payment}', [PaymentController::class, 'destroy'])->middleware('permission:orders.edit')->name('payments.destroy');
     });
 
     Route::middleware('permission:users.view')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::put('users/{user}', [UserController::class, 'update'])->middleware('permission:users.edit')->name('users.update');
     });
+
+    Route::get('reports', [ReportsController::class, 'index'])->middleware('permission:reports.view')->name('reports.index');
+
+    Route::get('search', [SearchController::class, 'global'])->middleware('permission:dashboard.view')->name('search.global');
 });
 
 require __DIR__.'/settings.php';

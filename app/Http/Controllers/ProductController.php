@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
+use App\Models\StockMovement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -37,7 +38,18 @@ class ProductController extends Controller
 
     public function store(ProductRequest $request): RedirectResponse
     {
-        Product::create($request->validated());
+        $product = Product::create($request->validated());
+
+        if ($product->stock > 0) {
+            StockMovement::create([
+                'product_id' => $product->id,
+                'user_id' => $request->user()->id,
+                'type' => StockMovement::TYPE_IN,
+                'quantity' => $product->stock,
+                'stock_after' => $product->stock,
+                'note' => 'Начальный остаток',
+            ]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Товар создан.']);
 
@@ -46,12 +58,32 @@ class ProductController extends Controller
 
     public function edit(Product $product): Response
     {
-        return Inertia::render('Products/Form', ['product' => $product]);
+        $product->load([
+            'stockMovements' => fn ($q) => $q->with(['user:id,name', 'order:id'])->latest()->limit(20),
+        ]);
+
+        return Inertia::render('Products/Form', [
+            'product' => $product,
+            'movements' => $product->stockMovements,
+        ]);
     }
 
     public function update(ProductRequest $request, Product $product): RedirectResponse
     {
+        $oldStock = $product->stock;
         $product->update($request->validated());
+
+        $delta = $product->stock - $oldStock;
+        if ($delta !== 0) {
+            StockMovement::create([
+                'product_id' => $product->id,
+                'user_id' => $request->user()->id,
+                'type' => StockMovement::TYPE_ADJUST,
+                'quantity' => $delta,
+                'stock_after' => $product->stock,
+                'note' => 'Ручная корректировка остатка',
+            ]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Товар обновлён.']);
 

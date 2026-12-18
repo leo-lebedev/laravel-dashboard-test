@@ -21,6 +21,7 @@ class RolePermissionSeeder extends Seeder
             'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
             'orders.view', 'orders.create', 'orders.edit', 'orders.delete',
             'users.view', 'users.create', 'users.edit', 'users.delete',
+            'reports.view',
         ];
 
         foreach ($permissions as $permission) {
@@ -38,6 +39,7 @@ class RolePermissionSeeder extends Seeder
             'products.view', 'products.create', 'products.edit',
             'clients.view', 'clients.create', 'clients.edit',
             'orders.view', 'orders.create', 'orders.edit',
+            'reports.view',
         ]);
 
         $accountant = Role::findOrCreate('accountant', 'web');
@@ -46,6 +48,7 @@ class RolePermissionSeeder extends Seeder
             'products.view',
             'clients.view',
             'orders.view', 'orders.edit',
+            'reports.view',
         ]);
 
         $viewer = Role::findOrCreate('viewer', 'web');

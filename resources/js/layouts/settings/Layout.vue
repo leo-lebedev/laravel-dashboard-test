@@ -46,8 +46,10 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                         :key="toUrl(item.href)"
                         variant="ghost"
                         :class="[
-                            'w-full justify-start',
-                            { 'bg-muted': isCurrentOrParentUrl(item.href) },
+                            'w-full justify-start rounded-lg',
+                            isCurrentOrParentUrl(item.href)
+                                ? 'bg-gradient-to-r from-cyan-500/15 to-violet-500/15 text-foreground'
+                                : '',
                         ]"
                         as-child
                     >

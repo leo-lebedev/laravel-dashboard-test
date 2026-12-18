@@ -69,7 +69,7 @@ function confirmRemove() {
 <template>
     <Head title="Клиенты" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
         <div class="flex items-center justify-between">
             <Heading title="Клиенты" description="Управление базой клиентов" />
             <Button v-if="can('clients.create')" as-child>
@@ -85,7 +85,9 @@ function confirmRemove() {
             />
         </div>
 
-        <div class="overflow-hidden rounded-xl border">
+        <div
+            class="overflow-hidden rounded-2xl border border-border/50 bg-card/70 shadow-lg shadow-black/5 backdrop-blur-md dark:shadow-black/30"
+        >
             <table class="w-full text-sm">
                 <thead class="bg-muted/50 text-left">
                     <tr>
@@ -103,7 +105,7 @@ function confirmRemove() {
                     <tr
                         v-for="client in clients.data"
                         :key="client.id"
-                        class="border-t"
+                        class="border-t border-border/40 transition-colors hover:bg-muted/50"
                     >
                         <td class="px-4 py-3">{{ client.name }}</td>
                         <td class="px-4 py-3">{{ client.company ?? '—' }}</td>

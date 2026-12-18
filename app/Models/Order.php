@@ -66,14 +66,43 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /** @return HasMany<Payment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function paidTotal(): float
+    {
+        return (float) $this->payments()->where('status', 'paid')->sum('amount');
+    }
+
     /**
-     * Return reserved stock to products. Caller must ensure the order
-     * has not already been cancelled (stock restored on cancellation).
+     * Return reserved stock to products and log release movements.
+     * Caller must ensure the order has not already been cancelled
+     * (stock restored on cancellation).
      */
-    public function restoreStock(): void
+    public function restoreStock(?User $user = null): void
     {
         foreach ($this->items()->with('product')->get() as $item) {
-            $item->product?->increment('stock', $item->quantity);
+            $product = $item->product;
+
+            if (! $product) {
+                continue;
+            }
+
+            $product->increment('stock', $item->quantity);
+            $product->refresh();
+
+            StockMovement::create([
+                'product_id' => $product->id,
+                'order_id' => $this->id,
+                'user_id' => $user?->id,
+                'type' => StockMovement::TYPE_RELEASE,
+                'quantity' => $item->quantity,
+                'stock_after' => $product->stock,
+                'note' => "Возврат резерва по заказу #{$this->id}",
+            ]);
         }
     }
 }

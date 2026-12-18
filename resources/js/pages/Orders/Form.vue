@@ -87,7 +87,7 @@ function submit() {
 <template>
     <Head title="Новый заказ" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
         <Heading title="Новый заказ" description="Создать заказ для клиента" />
 
         <form class="max-w-3xl space-y-6" @submit.prevent="submit">

@@ -2,11 +2,15 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDateTime } from '@/lib/format';
 import { index, store, update } from '@/routes/products';
+import { show as showOrder } from '@/routes/orders';
 
 type Product = {
     id: number;
@@ -18,9 +22,30 @@ type Product = {
     is_active: boolean;
 };
 
-const props = defineProps<{ product: Product | null }>();
+type StockMovement = {
+    id: number;
+    type: string;
+    quantity: number;
+    stock_after: number;
+    note: string | null;
+    created_at: string;
+    user: { id: number; name: string } | null;
+    order: { id: number } | null;
+};
+
+const props = defineProps<{
+    product: Product | null;
+    movements?: StockMovement[];
+}>();
 
 const isEdit = !!props.product;
+
+const movementTypeLabels: Record<string, string> = {
+    reserve: 'Резерв',
+    release: 'Возврат',
+    in: 'Приход',
+    adjust: 'Корректировка',
+};
 
 const form = useForm({
     name: props.product?.name ?? '',
@@ -126,5 +151,70 @@ function submit() {
                 </Button>
             </div>
         </form>
+
+        <Card
+            v-if="isEdit && movements && movements.length > 0"
+            class="max-w-2xl"
+        >
+            <CardHeader>
+                <CardTitle class="text-base">Движения по складу</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-muted-foreground">
+                            <th class="pb-2 font-medium">Дата</th>
+                            <th class="pb-2 font-medium">Тип</th>
+                            <th class="pb-2 font-medium">Кол-во</th>
+                            <th class="pb-2 font-medium">Остаток</th>
+                            <th class="pb-2 font-medium">Пользователь</th>
+                            <th class="pb-2 font-medium">Заказ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="m in movements"
+                            :key="m.id"
+                            class="border-t border-border/40"
+                        >
+                            <td class="py-2 text-muted-foreground">
+                                {{ formatDateTime(m.created_at) }}
+                            </td>
+                            <td class="py-2">
+                                <Badge variant="secondary">
+                                    {{ movementTypeLabels[m.type] ?? m.type }}
+                                </Badge>
+                            </td>
+                            <td
+                                class="py-2 font-medium"
+                                :class="
+                                    m.quantity < 0
+                                        ? 'text-red-500 dark:text-red-400'
+                                        : 'text-emerald-600 dark:text-emerald-400'
+                                "
+                            >
+                                {{ m.quantity > 0 ? '+' : '' }}{{ m.quantity }}
+                            </td>
+                            <td class="py-2">{{ m.stock_after }}</td>
+                            <td class="py-2 text-muted-foreground">
+                                {{ m.user?.name ?? '—' }}
+                            </td>
+                            <td class="py-2">
+                                <Link
+                                    v-if="m.order"
+                                    :href="showOrder(m.order.id).url"
+                                    class="text-primary hover:underline"
+                                >
+                                    #{{ m.order.id }}
+                                </Link>
+                                <span v-else class="text-muted-foreground"
+                                    >—</span
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </CardContent>
+        </Card>
     </div>
 </template>

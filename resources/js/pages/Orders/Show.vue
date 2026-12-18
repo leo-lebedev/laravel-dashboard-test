@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { destroy, update } from '@/routes/orders';
+import { store as storePayment } from '@/routes/orders/payments';
+import { destroy as destroyPayment } from '@/routes/payments';
 import { formatDateTime, formatPrice } from '@/lib/format';
 import { orderStatusLabel, orderStatusVariant } from '@/lib/orderStatus';
 
@@ -24,6 +26,15 @@ type OrderItem = {
     quantity: number;
     price: string;
     product: { id: number; name: string; sku: string } | null;
+};
+
+type Payment = {
+    id: number;
+    amount: string;
+    method: string;
+    status: string;
+    paid_at: string | null;
+    note: string | null;
 };
 
 type Order = {
@@ -41,11 +52,13 @@ type Order = {
     } | null;
     user: { id: number; name: string } | null;
     items: OrderItem[];
+    payments: Payment[];
 };
 
 const props = defineProps<{
     order: Order;
     statuses: string[];
+    paymentMethods: string[];
 }>();
 
 const page = usePage();
@@ -58,6 +71,37 @@ const statusForm = useForm({
 });
 
 const statusVariant = orderStatusVariant;
+
+const paymentMethodLabels: Record<string, string> = {
+    cash: 'Наличные',
+    card: 'Карта',
+    transfer: 'Перевод',
+    other: 'Другое',
+};
+
+const paymentForm = useForm({
+    amount: '',
+    method: 'cash',
+    paid_at: '',
+    note: '',
+});
+
+const paidTotal = computed(() =>
+    props.order.payments
+        .filter((p) => p.status === 'paid')
+        .reduce((sum, p) => sum + Number(p.amount), 0),
+);
+
+function submitPayment() {
+    paymentForm.post(storePayment(props.order.id).url, {
+        preserveScroll: true,
+        onSuccess: () => paymentForm.reset(),
+    });
+}
+
+function removePayment(payment: Payment) {
+    router.delete(destroyPayment(payment.id).url, { preserveScroll: true });
+}
 
 defineOptions({
     layout: {
@@ -87,7 +131,7 @@ function confirmRemove() {
 <template>
     <Head :title="`Заказ #${order.id}`" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 p-4">
+    <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
         <div class="flex items-center justify-between">
             <Heading
                 :description="`Создан ${formatDateTime(order.created_at)}`"
@@ -124,7 +168,7 @@ function confirmRemove() {
                             <tr
                                 v-for="item in order.items"
                                 :key="item.id"
-                                class="border-t"
+                                class="border-t border-border/40 transition-colors hover:bg-muted/50"
                             >
                                 <td class="py-2">
                                     {{ item.product?.name ?? '—' }}
@@ -206,6 +250,127 @@ function confirmRemove() {
                         >
                             {{ order.notes }}
                         </div>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>
+                            Оплаты
+                            <span
+                                class="ml-2 text-sm font-normal text-muted-foreground"
+                            >
+                                {{ formatPrice(paidTotal) }} из
+                                {{ formatPrice(order.total) }}
+                            </span>
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent class="space-y-3">
+                        <div
+                            v-for="payment in order.payments"
+                            :key="payment.id"
+                            class="flex items-center justify-between gap-2 text-sm"
+                        >
+                            <div class="min-w-0">
+                                <div class="font-medium">
+                                    {{ formatPrice(payment.amount) }}
+                                    <span class="text-muted-foreground">
+                                        ·
+                                        {{
+                                            paymentMethodLabels[
+                                                payment.method
+                                            ] ?? payment.method
+                                        }}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{
+                                        payment.paid_at
+                                            ? formatDateTime(payment.paid_at)
+                                            : '—'
+                                    }}
+                                    <span v-if="payment.note">
+                                        · {{ payment.note }}</span
+                                    >
+                                </div>
+                            </div>
+                            <Button
+                                v-if="can('orders.edit')"
+                                variant="ghost"
+                                size="sm"
+                                class="shrink-0 text-destructive"
+                                @click="removePayment(payment)"
+                            >
+                                ✕
+                            </Button>
+                        </div>
+                        <p
+                            v-if="order.payments.length === 0"
+                            class="text-sm text-muted-foreground"
+                        >
+                            Платежей пока нет.
+                        </p>
+
+                        <form
+                            v-if="can('orders.edit')"
+                            class="space-y-2 border-t border-border/40 pt-3"
+                            @submit.prevent="submitPayment"
+                        >
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="grid gap-1">
+                                    <Label class="text-xs">Сумма</Label>
+                                    <Input
+                                        v-model="paymentForm.amount"
+                                        type="number"
+                                        step="0.01"
+                                        min="0.01"
+                                        placeholder="0.00"
+                                        required
+                                    />
+                                </div>
+                                <div class="grid gap-1">
+                                    <Label class="text-xs">Способ</Label>
+                                    <Select v-model="paymentForm.method">
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem
+                                                v-for="m in paymentMethods"
+                                                :key="m"
+                                                :value="m"
+                                            >
+                                                {{
+                                                    paymentMethodLabels[m] ?? m
+                                                }}
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            <div class="grid gap-1">
+                                <Label class="text-xs">Дата оплаты</Label>
+                                <Input
+                                    v-model="paymentForm.paid_at"
+                                    type="date"
+                                />
+                            </div>
+                            <div class="grid gap-1">
+                                <Label class="text-xs">Комментарий</Label>
+                                <Input
+                                    v-model="paymentForm.note"
+                                    placeholder="Необязательно"
+                                />
+                            </div>
+                            <Button
+                                type="submit"
+                                size="sm"
+                                class="w-full"
+                                :disabled="paymentForm.processing"
+                            >
+                                Добавить платёж
+                            </Button>
+                        </form>
                     </CardContent>
                 </Card>
 

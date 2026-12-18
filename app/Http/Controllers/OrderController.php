@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +59,7 @@ class OrderController extends Controller
                 'total' => 0,
             ]);
 
-            $total = $this->syncItems($order, $data['items']);
+            $total = $this->syncItems($order, $data['items'], $request->user());
             $order->update(['total' => $total]);
 
             return $order;
@@ -69,11 +72,12 @@ class OrderController extends Controller
 
     public function show(Order $order): Response
     {
-        $order->load(['client', 'user:id,name', 'items.product:id,name,sku']);
+        $order->load(['client', 'user:id,name', 'items.product:id,name,sku', 'payments' => fn ($q) => $q->latest()]);
 
         return Inertia::render('Orders/Show', [
             'order' => $order,
             'statuses' => Order::STATUSES,
+            'paymentMethods' => Payment::METHODS,
         ]);
     }
 
@@ -93,9 +97,9 @@ class OrderController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        DB::transaction(function () use ($order, $data) {
+        DB::transaction(function () use ($order, $data, $request) {
             if ($data['status'] === Order::STATUS_CANCELLED) {
-                $order->restoreStock();
+                $order->restoreStock($request->user());
             }
 
             $order->update($data);
@@ -106,11 +110,11 @@ class OrderController extends Controller
         return to_route('orders.show', $order);
     }
 
-    public function destroy(Order $order): RedirectResponse
+    public function destroy(Request $request, Order $order): RedirectResponse
     {
-        DB::transaction(function () use ($order) {
+        DB::transaction(function () use ($order, $request) {
             if ($order->status !== Order::STATUS_CANCELLED) {
-                $order->restoreStock();
+                $order->restoreStock($request->user());
             }
             $order->delete();
         });
@@ -137,7 +141,7 @@ class OrderController extends Controller
     }
 
     /** @param array<int, array{product_id: int, quantity: int}> $items */
-    private function syncItems(Order $order, array $items): float
+    private function syncItems(Order $order, array $items, User $user): float
     {
         $total = 0.0;
 
@@ -151,6 +155,17 @@ class OrderController extends Controller
             }
 
             $product->decrement('stock', $item['quantity']);
+            $product->refresh();
+
+            StockMovement::create([
+                'product_id' => $product->id,
+                'order_id' => $order->id,
+                'user_id' => $user->id,
+                'type' => StockMovement::TYPE_RESERVE,
+                'quantity' => -$item['quantity'],
+                'stock_after' => $product->stock,
+                'note' => "Резерв по заказу #{$order->id}",
+            ]);
 
             OrderItem::create([
                 'order_id' => $order->id,
