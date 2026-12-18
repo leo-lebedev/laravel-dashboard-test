@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Product;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,6 +24,7 @@ class ProductRequest extends FormRequest
     public function rules(): array
     {
         $product = $this->route('product');
+        $ignoreId = $product instanceof Product ? ','.$product->id : '';
 
         return [
             'name' => ['required', 'string', 'max:255'],
@@ -30,7 +32,7 @@ class ProductRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
-                'unique:products,sku'.($product ? ','.$product->id : ''),
+                'unique:products,sku'.$ignoreId,
             ],
             'description' => ['nullable', 'string'],
             'price' => ['required', 'numeric', 'min:0'],

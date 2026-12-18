@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { watchDebounced } from '@vueuse/core';
 import { ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -8,7 +8,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { create, destroy, edit, index } from '@/routes/products';
-import { usePage } from '@inertiajs/vue3';
 import { formatPrice, paginationLabel } from '@/lib/format';
 
 type Product = {

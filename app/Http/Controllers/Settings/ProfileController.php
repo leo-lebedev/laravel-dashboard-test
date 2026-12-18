@@ -50,6 +50,12 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
+        if ($user->orders()->exists()) {
+            return back()->withErrors([
+                'password' => 'Нельзя удалить аккаунт с существующими заказами.',
+            ]);
+        }
+
         Auth::logout();
 
         $user->delete();

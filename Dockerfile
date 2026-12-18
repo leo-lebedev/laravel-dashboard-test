@@ -1,4 +1,4 @@
-FROM php:8.4-cli-alpine
+FROM php:8.6-cli-alpine
 
 RUN apk add --no-cache \
     git \
@@ -37,4 +37,4 @@ RUN rm -f .env \
 
 EXPOSE 10000
 
-CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan serve --host=0.0.0.0 --port=${PORT:-10000}"]
+CMD ["sh", "-c", "php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan serve --host=0.0.0.0 --port=${PORT:-10000}"]

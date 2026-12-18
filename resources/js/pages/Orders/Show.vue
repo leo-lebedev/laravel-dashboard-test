@@ -16,7 +16,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { destroy, update } from '@/routes/orders';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatPrice } from '@/lib/format';
+import { orderStatusLabel, orderStatusVariant } from '@/lib/orderStatus';
 
 type OrderItem = {
     id: number;
@@ -56,24 +57,7 @@ const statusForm = useForm({
     notes: props.order.notes ?? '',
 });
 
-const statusVariant: Record<
-    string,
-    'default' | 'secondary' | 'destructive' | 'outline'
-> = {
-    pending: 'secondary',
-    processing: 'default',
-    shipped: 'default',
-    completed: 'outline',
-    cancelled: 'destructive',
-};
-
-const statusLabels: Record<string, string> = {
-    pending: 'Ожидает',
-    processing: 'В обработке',
-    shipped: 'Отправлен',
-    completed: 'Завершён',
-    cancelled: 'Отменён',
-};
+const statusVariant = orderStatusVariant;
 
 defineOptions({
     layout: {
@@ -149,12 +133,14 @@ function confirmRemove() {
                                     {{ item.product?.sku ?? '—' }}
                                 </td>
                                 <td class="py-2">{{ item.quantity }}</td>
-                                <td class="py-2">{{ item.price }}</td>
+                                <td class="py-2">
+                                    {{ formatPrice(item.price) }}
+                                </td>
                                 <td class="py-2 text-right">
                                     {{
-                                        (
-                                            Number(item.price) * item.quantity
-                                        ).toFixed(2)
+                                        formatPrice(
+                                            Number(item.price) * item.quantity,
+                                        )
                                     }}
                                 </td>
                             </tr>
@@ -165,7 +151,7 @@ function confirmRemove() {
                                     Итого
                                 </td>
                                 <td class="py-2 text-right">
-                                    {{ order.total }}
+                                    {{ formatPrice(order.total) }}
                                 </td>
                             </tr>
                         </tfoot>
@@ -208,7 +194,7 @@ function confirmRemove() {
                                     statusVariant[order.status] ?? 'secondary'
                                 "
                             >
-                                {{ statusLabels[order.status] || order.status }}
+                                {{ orderStatusLabel(order.status) }}
                             </Badge>
                         </div>
                         <div class="text-sm text-muted-foreground">
@@ -240,7 +226,7 @@ function confirmRemove() {
                                         :key="s"
                                         :value="s"
                                     >
-                                        {{ statusLabels[s] || s }}
+                                        {{ orderStatusLabel(s) }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>

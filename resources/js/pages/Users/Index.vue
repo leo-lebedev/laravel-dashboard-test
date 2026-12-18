@@ -36,6 +36,7 @@ const props = defineProps<{
 
 const page = usePage();
 const currentUserId = page.props.auth.user.id;
+const canEdit = page.props.auth.permissions.includes('users.edit');
 
 const pendingRoles = ref<Record<number, string>>({});
 
@@ -118,7 +119,7 @@ function saveRole(user: User) {
                         </td>
                         <td class="px-4 py-3 text-right">
                             <div
-                                v-if="user.id !== currentUserId"
+                                v-if="user.id !== currentUserId && canEdit"
                                 class="flex justify-end gap-2"
                             >
                                 <Select

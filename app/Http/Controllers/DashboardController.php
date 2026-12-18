@@ -19,7 +19,7 @@ class DashboardController extends Controller
                 'clients' => Client::count(),
                 'orders' => Order::count(),
                 'users' => User::count(),
-                'revenue' => (float) Order::where('status', 'completed')->sum('total'),
+                'revenue' => (float) Order::where('status', Order::STATUS_COMPLETED)->sum('total'),
                 'low_stock' => Product::where('stock', '<=', 5)->count(),
             ],
             'recentOrders' => Order::with('client:id,name')->latest()->limit(5)->get(),

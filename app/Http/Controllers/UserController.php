@@ -29,6 +29,11 @@ class UserController extends Controller
             return back()->withErrors(['role' => 'Вы не можете изменить свою собственную роль.']);
         }
 
+        $losesAdmin = $user->hasRole('admin') && $data['role'] !== 'admin';
+        if ($losesAdmin && ! User::role('admin')->whereKeyNot($user->id)->exists()) {
+            return back()->withErrors(['role' => 'Нельзя понизить последнего администратора.']);
+        }
+
         $user->syncRoles($data['role']);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Роль пользователя обновлена.']);

@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import {
-    LayoutGrid,
-    Package,
-    ShoppingCart,
-    UserCog,
-    Users,
-} from '@lucide/vue';
+import { LayoutGrid, Package, ShoppingCart, UserCog, Users } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -20,6 +14,10 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as clientsIndex } from '@/routes/clients';
+import { index as ordersIndex } from '@/routes/orders';
+import { index as productsIndex } from '@/routes/products';
+import { index as usersIndex } from '@/routes/users';
 import type { NavItem } from '@/types';
 
 const page = usePage();
@@ -35,25 +33,25 @@ const allNavItems: (NavItem & { permission: string })[] = [
     },
     {
         title: 'Товары',
-        href: '/products',
+        href: productsIndex(),
         icon: Package,
         permission: 'products.view',
     },
     {
         title: 'Клиенты',
-        href: '/clients',
+        href: clientsIndex(),
         icon: Users,
         permission: 'clients.view',
     },
     {
         title: 'Заказы',
-        href: '/orders',
+        href: ordersIndex(),
         icon: ShoppingCart,
         permission: 'orders.view',
     },
     {
         title: 'Пользователи',
-        href: '/users',
+        href: usersIndex(),
         icon: UserCog,
         permission: 'users.view',
     },
@@ -62,7 +60,6 @@ const allNavItems: (NavItem & { permission: string })[] = [
 const mainNavItems: NavItem[] = allNavItems
     .filter((item) => can(item.permission))
     .map(({ permission: _permission, ...item }) => item);
-
 </script>
 
 <template>

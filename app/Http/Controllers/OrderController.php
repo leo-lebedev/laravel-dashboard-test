@@ -9,6 +9,7 @@ use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -78,12 +79,27 @@ class OrderController extends Controller
 
     public function update(Request $request, Order $order): RedirectResponse
     {
+        if (in_array($order->status, Order::TERMINAL_STATUSES, true)) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'Завершённый или отменённый заказ нельзя изменить.',
+            ]);
+
+            return back();
+        }
+
         $data = $request->validate([
             'status' => ['required', 'in:'.implode(',', Order::STATUSES)],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $order->update($data);
+        DB::transaction(function () use ($order, $data) {
+            if ($data['status'] === Order::STATUS_CANCELLED) {
+                $order->restoreStock();
+            }
+
+            $order->update($data);
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Заказ обновлён.']);
 
@@ -93,8 +109,8 @@ class OrderController extends Controller
     public function destroy(Order $order): RedirectResponse
     {
         DB::transaction(function () use ($order) {
-            foreach ($order->items as $item) {
-                $item->product()->increment('stock', $item->quantity);
+            if ($order->status !== Order::STATUS_CANCELLED) {
+                $order->restoreStock();
             }
             $order->delete();
         });
@@ -110,9 +126,12 @@ class OrderController extends Controller
         return $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
             'status' => ['required', 'in:'.implode(',', Order::STATUSES)],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:5000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:products,id'],
+            'items.*.product_id' => [
+                'required',
+                Rule::exists('products', 'id')->where('is_active', true),
+            ],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
         ]);
     }
