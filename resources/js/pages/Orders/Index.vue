@@ -14,6 +14,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { create, index, show } from '@/routes/orders';
+import { orders as exportOrders } from '@/routes/export';
 import { formatDate, formatPrice, paginationLabel } from '@/lib/format';
 import { orderStatusLabel, orderStatusVariant } from '@/lib/orderStatus';
 
@@ -34,7 +35,13 @@ type Paginated<T> = {
 const props = defineProps<{
     orders: Paginated<Order>;
     statuses: string[];
-    filters: { search?: string; status?: string };
+    filters: {
+        search?: string;
+        status?: string;
+        date_from?: string;
+        date_to?: string;
+        sort?: string;
+    };
 }>();
 
 const page = usePage();
@@ -43,6 +50,17 @@ const can = (permission: string) =>
 
 const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status || 'all');
+const dateFrom = ref(props.filters.date_from ?? '');
+const dateTo = ref(props.filters.date_to ?? '');
+const sort = ref(props.filters.sort || 'created_at');
+
+const sortOptions = [
+    { value: 'created_at', label: 'Дата (новые)' },
+    { value: '-created_at', label: 'Дата (старые)' },
+    { value: 'total', label: 'Сумма (по убыв.)' },
+    { value: '-total', label: 'Сумма (по возр.)' },
+    { value: 'id', label: 'ID' },
+];
 
 const statusVariant = orderStatusVariant;
 
@@ -58,6 +76,9 @@ function applyFilters() {
         {
             search: search.value || undefined,
             status: status.value === 'all' ? undefined : status.value,
+            date_from: dateFrom.value || undefined,
+            date_to: dateTo.value || undefined,
+            sort: sort.value === 'created_at' ? undefined : sort.value,
         },
         { preserveState: true },
     );
@@ -75,12 +96,17 @@ watchDebounced(search, applyFilters, { debounce: 400 });
                 description="Управление заказами клиентов"
                 title="Заказы"
             />
-            <Button v-if="can('orders.create')" as-child>
-                <Link :href="create().url">Новый заказ</Link>
-            </Button>
+            <div class="flex gap-2">
+                <Button v-if="can('orders.create')" as-child>
+                    <Link :href="create().url">Новый заказ</Link>
+                </Button>
+                <Button variant="outline" as-child>
+                    <a :href="exportOrders().url">Экспорт CSV</a>
+                </Button>
+            </div>
         </div>
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <Input
                 v-model="search"
                 class="max-w-sm"
@@ -94,6 +120,32 @@ watchDebounced(search, applyFilters, { debounce: 400 });
                     <SelectItem value="all">Все статусы</SelectItem>
                     <SelectItem v-for="s in statuses" :key="s" :value="s">
                         {{ orderStatusLabel(s) }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+            <Input
+                v-model="dateFrom"
+                type="date"
+                class="w-40"
+                @change="applyFilters"
+            />
+            <Input
+                v-model="dateTo"
+                type="date"
+                class="w-40"
+                @change="applyFilters"
+            />
+            <Select v-model="sort" @update:model-value="applyFilters">
+                <SelectTrigger class="w-44">
+                    <SelectValue placeholder="Сортировка" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem
+                        v-for="option in sortOptions"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
                     </SelectItem>
                 </SelectContent>
             </Select>

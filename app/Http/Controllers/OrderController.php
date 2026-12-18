@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\SortsQueries;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -19,20 +20,30 @@ use Inertia\Response;
 
 class OrderController extends Controller
 {
+    use SortsQueries;
+
     public function index(Request $request): Response
     {
+        [$sortField, $sortDir] = $this->parseSort($request->string('sort')->toString(), [
+            'created_at' => 'desc',
+            'total' => 'desc',
+            'id' => 'desc',
+        ]);
+
         $orders = Order::query()
             ->with(['client:id,name,company', 'user:id,name'])
             ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->string('search')->isNotEmpty(), fn ($q) => $q->whereHas('client', fn ($c) => $c->where('name', 'like', '%'.$request->string('search').'%')))
-            ->latest()
+            ->when($request->date('date_from'), fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
+            ->when($request->date('date_to'), fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
+            ->orderBy($sortField, $sortDir)
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('Orders/Index', [
             'orders' => $orders,
             'statuses' => Order::STATUSES,
-            'filters' => $request->only('search', 'status'),
+            'filters' => $request->only('search', 'status', 'date_from', 'date_to', 'sort'),
         ]);
     }
 
@@ -66,6 +77,85 @@ class OrderController extends Controller
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Заказ создан.']);
+
+        return to_route('orders.show', $order);
+    }
+
+    public function edit(Order $order): Response|RedirectResponse
+    {
+        if (in_array($order->status, Order::TERMINAL_STATUSES, true)) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'Завершённый или отменённый заказ нельзя изменить.',
+            ]);
+
+            return to_route('orders.show', $order);
+        }
+
+        $order->load('items');
+
+        $orderProductIds = $order->items->pluck('product_id');
+
+        return Inertia::render('Orders/Form', [
+            'order' => $order,
+            'clients' => Client::orderBy('name')->get(['id', 'name', 'company']),
+            'products' => Product::where('is_active', true)
+                ->where(fn ($q) => $q->where('stock', '>', 0)->orWhereIn('id', $orderProductIds))
+                ->orderBy('name')
+                ->get(['id', 'name', 'sku', 'price', 'stock']),
+            'statuses' => Order::STATUSES,
+        ]);
+    }
+
+    public function updateItems(Request $request, Order $order): RedirectResponse
+    {
+        if (in_array($order->status, Order::TERMINAL_STATUSES, true)) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'Завершённый или отменённый заказ нельзя изменить.',
+            ]);
+
+            return back();
+        }
+
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => [
+                'required',
+                Rule::exists('products', 'id')->where('is_active', true),
+            ],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+        ]);
+
+        DB::transaction(function () use ($order, $data, $request) {
+            foreach ($order->items()->with('product')->get() as $item) {
+                $product = $item->product;
+
+                if (! $product) {
+                    continue;
+                }
+
+                $product->increment('stock', $item->quantity);
+                $product->refresh();
+
+                StockMovement::create([
+                    'product_id' => $product->id,
+                    'order_id' => $order->id,
+                    'user_id' => $request->user()->id,
+                    'type' => StockMovement::TYPE_RELEASE,
+                    'quantity' => $item->quantity,
+                    'stock_after' => $product->stock,
+                    'note' => "Замена позиций заказа #{$order->id}",
+                ]);
+            }
+
+            $order->items()->delete();
+
+            $total = $this->syncItems($order, $data['items'], $request->user());
+            $order->update(['total' => $total]);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Позиции заказа обновлены.']);
 
         return to_route('orders.show', $order);
     }

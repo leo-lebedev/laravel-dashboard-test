@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,11 +15,13 @@ class ReportsController extends Controller
 {
     public function index(): Response
     {
-        return Inertia::render('Reports/Index', [
+        $data = Cache::remember('reports.index', 600, fn () => [
             'revenueByMonth' => $this->revenueByMonth(),
             'topProducts' => $this->topProducts(),
             'topClients' => $this->topClients(),
         ]);
+
+        return Inertia::render('Reports/Index', $data);
     }
 
     /** @return array<int, array{month: string, label: string, total: float}> */

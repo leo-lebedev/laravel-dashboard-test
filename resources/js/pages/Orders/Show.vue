@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
@@ -15,7 +15,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { destroy, update } from '@/routes/orders';
+import { destroy, edit as editOrder, update } from '@/routes/orders';
 import { store as storePayment } from '@/routes/orders/payments';
 import { destroy as destroyPayment } from '@/routes/payments';
 import { formatDateTime, formatPrice } from '@/lib/format';
@@ -137,13 +137,27 @@ function confirmRemove() {
                 :description="`Создан ${formatDateTime(order.created_at)}`"
                 :title="`Заказ #${order.id}`"
             />
-            <Button
-                v-if="can('orders.delete')"
-                variant="destructive"
-                @click="remove"
-            >
-                Удалить заказ
-            </Button>
+            <div class="flex gap-2">
+                <Button
+                    v-if="
+                        can('orders.edit') &&
+                        !['completed', 'cancelled'].includes(order.status)
+                    "
+                    variant="outline"
+                    as-child
+                >
+                    <Link :href="editOrder(order.id).url"
+                        >Изменить позиции</Link
+                    >
+                </Button>
+                <Button
+                    v-if="can('orders.delete')"
+                    variant="destructive"
+                    @click="remove"
+                >
+                    Удалить заказ
+                </Button>
+            </div>
         </div>
 
         <div class="grid gap-4 lg:grid-cols-3">

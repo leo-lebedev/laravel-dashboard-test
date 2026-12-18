@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\SortsQueries;
 use App\Http\Requests\ClientRequest;
 use App\Models\Client;
 use Illuminate\Http\RedirectResponse;
@@ -11,9 +12,16 @@ use Inertia\Response;
 
 class ClientController extends Controller
 {
+    use SortsQueries;
+
     public function index(Request $request): Response
     {
         $search = $request->string('search');
+        [$sortField, $sortDir] = $this->parseSort($request->string('sort')->toString(), [
+            'name' => 'asc',
+            'created_at' => 'desc',
+            'orders_count' => 'desc',
+        ], 'created_at');
 
         $clients = Client::query()
             ->when($search->isNotEmpty(), fn ($q) => $q->where(function ($q) use ($search) {
@@ -22,13 +30,13 @@ class ClientController extends Controller
                     ->orWhere('email', 'like', '%'.$search.'%');
             }))
             ->withCount('orders')
-            ->latest()
+            ->orderBy($sortField, $sortDir)
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('Clients/Index', [
             'clients' => $clients,
-            'filters' => $request->only('search'),
+            'filters' => $request->only('search', 'sort'),
         ]);
     }
 

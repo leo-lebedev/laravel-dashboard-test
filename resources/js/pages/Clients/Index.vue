@@ -6,7 +6,15 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { create, destroy, edit, index } from '@/routes/clients';
+import { clients as exportClients } from '@/routes/export';
 import { paginationLabel } from '@/lib/format';
 
 type Client = {
@@ -25,7 +33,7 @@ type Paginated<T> = {
 
 const props = defineProps<{
     clients: Paginated<Client>;
-    filters: { search?: string };
+    filters: { search?: string; sort?: string };
 }>();
 
 const page = usePage();
@@ -33,18 +41,29 @@ const can = (permission: string) =>
     page.props.auth.permissions.includes(permission);
 
 const search = ref(props.filters.search ?? '');
+const sort = ref(props.filters.sort || 'created_at');
 
-watchDebounced(
-    search,
-    (value) => {
-        router.get(
-            index().url,
-            { search: value || undefined },
-            { preserveState: true },
-        );
-    },
-    { debounce: 400 },
-);
+const sortOptions = [
+    { value: 'created_at', label: 'Новые' },
+    { value: '-created_at', label: 'Старые' },
+    { value: 'name', label: 'Имя (А-Я)' },
+    { value: '-name', label: 'Имя (Я-А)' },
+    { value: 'orders_count', label: 'Заказов (больше)' },
+    { value: '-orders_count', label: 'Заказов (меньше)' },
+];
+
+function applyFilters() {
+    router.get(
+        index().url,
+        {
+            search: search.value || undefined,
+            sort: sort.value === 'created_at' ? undefined : sort.value,
+        },
+        { preserveState: true },
+    );
+}
+
+watchDebounced(search, applyFilters, { debounce: 400 });
 
 defineOptions({
     layout: {
@@ -72,9 +91,14 @@ function confirmRemove() {
     <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
         <div class="flex items-center justify-between">
             <Heading title="Клиенты" description="Управление базой клиентов" />
-            <Button v-if="can('clients.create')" as-child>
-                <Link :href="create().url">Добавить клиента</Link>
-            </Button>
+            <div class="flex gap-2">
+                <Button variant="outline" as-child>
+                    <a :href="exportClients().url">Экспорт CSV</a>
+                </Button>
+                <Button v-if="can('clients.create')" as-child>
+                    <Link :href="create().url">Добавить клиента</Link>
+                </Button>
+            </div>
         </div>
 
         <div class="flex gap-2">
@@ -83,6 +107,20 @@ function confirmRemove() {
                 placeholder="Поиск по имени, компании или email..."
                 class="max-w-sm"
             />
+            <Select v-model="sort" @update:model-value="applyFilters">
+                <SelectTrigger class="w-44">
+                    <SelectValue placeholder="Сортировка" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem
+                        v-for="option in sortOptions"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
         </div>
 
         <div

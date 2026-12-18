@@ -14,6 +14,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { index, store } from '@/routes/orders';
+import { update as updateItems } from '@/routes/orders/items';
 import { formatPrice } from '@/lib/format';
 import { orderStatusLabel } from '@/lib/orderStatus';
 
@@ -26,18 +27,38 @@ type Product = {
     stock: number;
 };
 
+type OrderItem = {
+    product_id: number;
+    quantity: number;
+    price: string;
+};
+
+type Order = {
+    id: number;
+    client_id: number;
+    client: { id: number; name: string } | null;
+    items: OrderItem[];
+};
+
 const props = defineProps<{
-    order: null;
+    order: Order | null;
     clients: Client[];
     products: Product[];
     statuses: string[];
 }>();
 
+const isEdit = !!props.order;
+
 const form = useForm({
-    client_id: '',
+    client_id: props.order ? String(props.order.client_id) : '',
     status: 'pending',
     notes: '',
-    items: [{ product_id: '', quantity: 1 }] as {
+    items: (props.order?.items.length
+        ? props.order.items.map((i) => ({
+              product_id: String(i.product_id),
+              quantity: i.quantity,
+          }))
+        : [{ product_id: '', quantity: 1 }]) as {
         product_id: string;
         quantity: number;
     }[],
@@ -58,7 +79,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Заказы', href: '/orders' },
-            { title: 'Создать', href: '#' },
+            { title: 'Заказ', href: '#' },
         ],
     },
 });
@@ -72,7 +93,7 @@ function removeItem(index: number) {
 }
 
 function submit() {
-    form.transform((data) => ({
+    const transformed = form.transform((data) => ({
         ...data,
         items: data.items
             .filter((i) => i.product_id)
@@ -80,18 +101,31 @@ function submit() {
                 product_id: Number(i.product_id),
                 quantity: Number(i.quantity),
             })),
-    })).post(store().url);
+    }));
+
+    if (isEdit && props.order) {
+        transformed.put(updateItems(props.order.id).url);
+    } else {
+        transformed.post(store().url);
+    }
 }
 </script>
 
 <template>
-    <Head title="Новый заказ" />
+    <Head :title="isEdit ? `Заказ #${order?.id} — позиции` : 'Новый заказ'" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
-        <Heading title="Новый заказ" description="Создать заказ для клиента" />
+        <Heading
+            :title="isEdit ? `Позиции заказа #${order?.id}` : 'Новый заказ'"
+            :description="
+                isEdit
+                    ? 'Изменить состав заказа. Остатки будут пересчитаны.'
+                    : 'Создать заказ для клиента'
+            "
+        />
 
         <form class="max-w-3xl space-y-6" @submit.prevent="submit">
-            <div class="grid grid-cols-2 gap-4">
+            <div v-if="!isEdit" class="grid grid-cols-2 gap-4">
                 <div class="grid gap-2">
                     <Label>Клиент</Label>
                     <Select v-model="form.client_id">
@@ -132,6 +166,14 @@ function submit() {
                     </Select>
                     <InputError :message="form.errors.status" />
                 </div>
+            </div>
+
+            <div
+                v-if="isEdit"
+                class="rounded-lg border border-border/50 bg-muted/40 px-4 py-3 text-sm"
+            >
+                Клиент:
+                <span class="font-medium">{{ order?.client?.name }}</span>
             </div>
 
             <div class="grid gap-2">
@@ -191,7 +233,7 @@ function submit() {
                 <InputError :message="form.errors['items.0.product_id']" />
             </div>
 
-            <div class="grid gap-2">
+            <div v-if="!isEdit" class="grid gap-2">
                 <Label for="notes">Примечания</Label>
                 <textarea
                     id="notes"
@@ -207,9 +249,9 @@ function submit() {
                     Предварительная сумма: {{ formatPrice(estimatedTotal) }}
                 </div>
                 <div class="flex gap-2">
-                    <Button type="submit" :disabled="form.processing"
-                        >Создать заказ</Button
-                    >
+                    <Button type="submit" :disabled="form.processing">
+                        {{ isEdit ? 'Сохранить позиции' : 'Создать заказ' }}
+                    </Button>
                     <Button variant="outline" as-child>
                         <Link :href="index().url">Отмена</Link>
                     </Button>

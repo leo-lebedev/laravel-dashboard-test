@@ -7,7 +7,15 @@ import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { create, destroy, edit, index } from '@/routes/products';
+import { products as exportProducts } from '@/routes/export';
 import { formatPrice, paginationLabel } from '@/lib/format';
 
 type Product = {
@@ -26,7 +34,7 @@ type Paginated<T> = {
 
 const props = defineProps<{
     products: Paginated<Product>;
-    filters: { search?: string };
+    filters: { search?: string; sort?: string };
 }>();
 
 const page = usePage();
@@ -34,18 +42,31 @@ const can = (permission: string) =>
     page.props.auth.permissions.includes(permission);
 
 const search = ref(props.filters.search ?? '');
+const sort = ref(props.filters.sort || 'created_at');
 
-watchDebounced(
-    search,
-    (value) => {
-        router.get(
-            index().url,
-            { search: value || undefined },
-            { preserveState: true },
-        );
-    },
-    { debounce: 400 },
-);
+const sortOptions = [
+    { value: 'created_at', label: 'Новые' },
+    { value: '-created_at', label: 'Старые' },
+    { value: 'name', label: 'Название (А-Я)' },
+    { value: '-name', label: 'Название (Я-А)' },
+    { value: 'price', label: 'Цена (дороже)' },
+    { value: '-price', label: 'Цена (дешевле)' },
+    { value: 'stock', label: 'Остаток (меньше)' },
+    { value: '-stock', label: 'Остаток (больше)' },
+];
+
+function applyFilters() {
+    router.get(
+        index().url,
+        {
+            search: search.value || undefined,
+            sort: sort.value === 'created_at' ? undefined : sort.value,
+        },
+        { preserveState: true },
+    );
+}
+
+watchDebounced(search, applyFilters, { debounce: 400 });
 
 defineOptions({
     layout: {
@@ -76,9 +97,14 @@ function confirmRemove() {
                 title="Товары"
                 description="Управление каталогом товаров"
             />
-            <Button v-if="can('products.create')" as-child>
-                <Link :href="create().url">Добавить товар</Link>
-            </Button>
+            <div class="flex gap-2">
+                <Button variant="outline" as-child>
+                    <a :href="exportProducts().url">Экспорт CSV</a>
+                </Button>
+                <Button v-if="can('products.create')" as-child>
+                    <Link :href="create().url">Добавить товар</Link>
+                </Button>
+            </div>
         </div>
 
         <div class="flex gap-2">
@@ -87,6 +113,20 @@ function confirmRemove() {
                 placeholder="Поиск по названию или SKU..."
                 class="max-w-sm"
             />
+            <Select v-model="sort" @update:model-value="applyFilters">
+                <SelectTrigger class="w-44">
+                    <SelectValue placeholder="Сортировка" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem
+                        v-for="option in sortOptions"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
         </div>
 
         <div

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\SortsQueries;
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -12,22 +13,30 @@ use Inertia\Response;
 
 class ProductController extends Controller
 {
+    use SortsQueries;
+
     public function index(Request $request): Response
     {
         $search = $request->string('search');
+        [$sortField, $sortDir] = $this->parseSort($request->string('sort')->toString(), [
+            'name' => 'asc',
+            'price' => 'desc',
+            'stock' => 'asc',
+            'created_at' => 'desc',
+        ], 'created_at');
 
         $products = Product::query()
             ->when($search->isNotEmpty(), fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('name', 'like', '%'.$search.'%')
                     ->orWhere('sku', 'like', '%'.$search.'%');
             }))
-            ->latest()
+            ->orderBy($sortField, $sortDir)
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('Products/Index', [
             'products' => $products,
-            'filters' => $request->only('search'),
+            'filters' => $request->only('search', 'sort'),
         ]);
     }
 
