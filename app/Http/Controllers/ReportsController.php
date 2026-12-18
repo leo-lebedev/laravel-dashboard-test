@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\Product;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
@@ -52,8 +51,8 @@ class ReportsController extends Controller
         return array_values($buckets);
     }
 
-    /** @return Collection<int, Product> */
-    private function topProducts()
+    /** @return array<int, array<string, mixed>> */
+    private function topProducts(): array
     {
         return Product::query()
             ->join('order_items', 'order_items.product_id', '=', 'products.id')
@@ -63,11 +62,13 @@ class ReportsController extends Controller
             ->selectRaw('products.id, products.name, SUM(order_items.quantity) as qty, SUM(order_items.quantity * order_items.price) as revenue')
             ->orderByDesc('revenue')
             ->limit(5)
-            ->get();
+            ->get()
+            ->map->only(['id', 'name', 'qty', 'revenue'])
+            ->all();
     }
 
-    /** @return Collection<int, Client> */
-    private function topClients()
+    /** @return array<int, array<string, mixed>> */
+    private function topClients(): array
     {
         return Client::query()
             ->join('orders', 'orders.client_id', '=', 'clients.id')
@@ -76,6 +77,8 @@ class ReportsController extends Controller
             ->selectRaw('clients.id, clients.name, COUNT(orders.id) as orders_count, SUM(orders.total) as revenue')
             ->orderByDesc('revenue')
             ->limit(5)
-            ->get();
+            ->get()
+            ->map->only(['id', 'name', 'orders_count', 'revenue'])
+            ->all();
     }
 }

@@ -158,3 +158,15 @@
         background-attachment: fixed;
     }
 }
+
+@media print {
+    [data-slot='sidebar'],
+    header,
+    .no-print {
+        display: none !important;
+    }
+
+    body {
+        background: white !important;
+    }
+}

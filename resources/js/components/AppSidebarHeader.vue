@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import GlobalSearch from '@/components/GlobalSearch.vue';
+import NotificationBell from '@/components/NotificationBell.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
 
@@ -24,8 +25,11 @@ withDefaults(
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
         </div>
-        <div class="ml-auto hidden sm:block">
-            <GlobalSearch />
+        <div class="ml-auto flex items-center gap-2">
+            <div class="hidden sm:block">
+                <GlobalSearch />
+            </div>
+            <NotificationBell />
         </div>
     </header>
 </template>

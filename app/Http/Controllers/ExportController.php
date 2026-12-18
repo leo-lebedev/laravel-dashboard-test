@@ -5,14 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\Product;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportController extends Controller
 {
-    public function orders(): StreamedResponse
+    public function orders(Request $request): StreamedResponse
     {
-        return $this->csv('orders.csv', ['ID', 'Клиент', 'Менеджер', 'Статус', 'Сумма', 'Дата'], function ($out) {
+        return $this->csv('orders.csv', ['ID', 'Клиент', 'Менеджер', 'Статус', 'Сумма', 'Дата'], function ($out) use ($request) {
             Order::with(['client:id,name', 'user:id,name'])
+                ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->where('status', $request->string('status')))
+                ->when($request->string('search')->isNotEmpty(), fn ($q) => $q->whereHas('client', fn ($c) => $c->where('name', 'like', '%'.$request->string('search').'%')))
+                ->when($request->integer('user_id') > 0, fn ($q) => $q->where('user_id', $request->integer('user_id')))
+                ->when($request->date('date_from'), fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
+                ->when($request->date('date_to'), fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
                 ->latest()
                 ->chunk(200, function ($orders) use ($out) {
                     foreach ($orders as $order) {
@@ -29,10 +35,21 @@ class ExportController extends Controller
         });
     }
 
-    public function clients(): StreamedResponse
+    public function clients(Request $request): StreamedResponse
     {
-        return $this->csv('clients.csv', ['ID', 'Имя', 'Компания', 'Email', 'Телефон', 'Создан'], function ($out) {
-            Client::latest()
+        $search = $request->string('search');
+
+        return $this->csv('clients.csv', ['ID', 'Имя', 'Компания', 'Email', 'Телефон', 'Создан'], function ($out) use ($request, $search) {
+            Client::query()
+                ->when($search->isNotEmpty(), fn ($q) => $q->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('company', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%');
+                }))
+                ->when($request->string('has_orders')->isNotEmpty(), fn ($q) => $request->boolean('has_orders')
+                    ? $q->whereHas('orders')
+                    : $q->whereDoesntHave('orders'))
+                ->latest()
                 ->chunk(200, function ($clients) use ($out) {
                     foreach ($clients as $client) {
                         fputcsv($out, [
@@ -48,10 +65,19 @@ class ExportController extends Controller
         });
     }
 
-    public function products(): StreamedResponse
+    public function products(Request $request): StreamedResponse
     {
-        return $this->csv('products.csv', ['ID', 'Название', 'SKU', 'Цена', 'Остаток', 'Активен'], function ($out) {
-            Product::latest()
+        $search = $request->string('search');
+
+        return $this->csv('products.csv', ['ID', 'Название', 'SKU', 'Цена', 'Остаток', 'Активен'], function ($out) use ($request, $search) {
+            Product::query()
+                ->when($search->isNotEmpty(), fn ($q) => $q->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('sku', 'like', '%'.$search.'%');
+                }))
+                ->when($request->string('active')->isNotEmpty(), fn ($q) => $q->where('is_active', $request->boolean('active')))
+                ->when($request->integer('min_stock') > 0, fn ($q) => $q->where('stock', '>=', $request->integer('min_stock')))
+                ->latest()
                 ->chunk(200, function ($products) use ($out) {
                     foreach ($products as $product) {
                         fputcsv($out, [

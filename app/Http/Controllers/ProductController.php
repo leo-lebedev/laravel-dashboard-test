@@ -30,13 +30,15 @@ class ProductController extends Controller
                 $q->where('name', 'like', '%'.$search.'%')
                     ->orWhere('sku', 'like', '%'.$search.'%');
             }))
+            ->when($request->string('active')->isNotEmpty(), fn ($q) => $q->where('is_active', $request->boolean('active')))
+            ->when($request->integer('min_stock') > 0, fn ($q) => $q->where('stock', '>=', $request->integer('min_stock')))
             ->orderBy($sortField, $sortDir)
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('Products/Index', [
             'products' => $products,
-            'filters' => $request->only('search', 'sort'),
+            'filters' => $request->only('search', 'sort', 'active', 'min_stock'),
         ]);
     }
 

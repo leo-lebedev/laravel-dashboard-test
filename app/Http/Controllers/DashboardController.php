@@ -23,12 +23,14 @@ class DashboardController extends Controller
                 'revenue' => (float) Order::where('status', Order::STATUS_COMPLETED)->sum('total'),
                 'low_stock' => Product::where('stock', '<=', 5)->count(),
             ],
-            'ordersByStatus' => Order::selectRaw('status, count(*) as count')->groupBy('status')->pluck('count', 'status'),
+            'ordersByStatus' => Order::selectRaw('status, count(*) as count')->groupBy('status')->pluck('count', 'status')->all(),
             'lowStockProducts' => Product::query()
                 ->where('stock', '<=', 5)
                 ->orderBy('stock')
                 ->limit(5)
-                ->get(['id', 'name', 'sku', 'stock']),
+                ->get(['id', 'name', 'sku', 'stock'])
+                ->map->only(['id', 'name', 'sku', 'stock'])
+                ->all(),
         ]);
 
         return Inertia::render('Dashboard', [

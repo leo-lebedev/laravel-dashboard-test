@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\SortsQueries;
+use App\Mail\OrderStatusChanged;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -10,9 +11,12 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Notifications\LowStockAlert;
+use App\Notifications\OrderCreated;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -34,6 +38,7 @@ class OrderController extends Controller
             ->with(['client:id,name,company', 'user:id,name'])
             ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->string('search')->isNotEmpty(), fn ($q) => $q->whereHas('client', fn ($c) => $c->where('name', 'like', '%'.$request->string('search').'%')))
+            ->when($request->integer('user_id') > 0, fn ($q) => $q->where('user_id', $request->integer('user_id')))
             ->when($request->date('date_from'), fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
             ->when($request->date('date_to'), fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
             ->orderBy($sortField, $sortDir)
@@ -43,7 +48,8 @@ class OrderController extends Controller
         return Inertia::render('Orders/Index', [
             'orders' => $orders,
             'statuses' => Order::STATUSES,
-            'filters' => $request->only('search', 'status', 'date_from', 'date_to', 'sort'),
+            'managers' => User::orderBy('name')->get(['id', 'name']),
+            'filters' => $request->only('search', 'status', 'user_id', 'date_from', 'date_to', 'sort'),
         ]);
     }
 
@@ -61,7 +67,7 @@ class OrderController extends Controller
     {
         $data = $this->validateOrder($request);
 
-        $order = DB::transaction(function () use ($data, $request) {
+        [$order, $lowStock] = DB::transaction(function () use ($data, $request) {
             $order = Order::create([
                 'client_id' => $data['client_id'],
                 'user_id' => $request->user()->id,
@@ -70,11 +76,14 @@ class OrderController extends Controller
                 'total' => 0,
             ]);
 
-            $total = $this->syncItems($order, $data['items'], $request->user());
+            [$total, $lowStock] = $this->syncItems($order, $data['items'], $request->user());
             $order->update(['total' => $total]);
 
-            return $order;
+            return [$order, $lowStock];
         });
+
+        $this->notifyUsers('orders.edit', new OrderCreated($order));
+        $this->notifyLowStock($lowStock);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Заказ создан.']);
 
@@ -127,7 +136,7 @@ class OrderController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
         ]);
 
-        DB::transaction(function () use ($order, $data, $request) {
+        $lowStock = DB::transaction(function () use ($order, $data, $request) {
             foreach ($order->items()->with('product')->get() as $item) {
                 $product = $item->product;
 
@@ -151,13 +160,24 @@ class OrderController extends Controller
 
             $order->items()->delete();
 
-            $total = $this->syncItems($order, $data['items'], $request->user());
+            [$total, $lowStock] = $this->syncItems($order, $data['items'], $request->user());
             $order->update(['total' => $total]);
+
+            return $lowStock;
         });
+
+        $this->notifyLowStock($lowStock);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Позиции заказа обновлены.']);
 
         return to_route('orders.show', $order);
+    }
+
+    public function invoice(Order $order): Response
+    {
+        $order->load(['client', 'items.product:id,name,sku', 'payments' => fn ($q) => $q->latest(), 'user:id,name']);
+
+        return Inertia::render('Orders/Invoice', ['order' => $order]);
     }
 
     public function show(Order $order): Response
@@ -192,7 +212,12 @@ class OrderController extends Controller
                 $order->restoreStock($request->user());
             }
 
+            $oldStatus = $order->status;
             $order->update($data);
+
+            if ($data['status'] !== $oldStatus && $order->client?->email) {
+                Mail::to($order->client->email)->queue(new OrderStatusChanged($order, $oldStatus));
+            }
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Заказ обновлён.']);
@@ -230,10 +255,14 @@ class OrderController extends Controller
         ]);
     }
 
-    /** @param array<int, array{product_id: int, quantity: int}> $items */
-    private function syncItems(Order $order, array $items, User $user): float
+    /**
+     * @param  array<int, array{product_id: int, quantity: int}>  $items
+     * @return array{0: float, 1: array<int, Product>}
+     */
+    private function syncItems(Order $order, array $items, User $user): array
     {
         $total = 0.0;
+        $lowStock = [];
 
         foreach ($items as $item) {
             $product = Product::query()->whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
@@ -246,6 +275,10 @@ class OrderController extends Controller
 
             $product->decrement('stock', $item['quantity']);
             $product->refresh();
+
+            if ($product->stock <= 5 && $product->stock + $item['quantity'] > 5) {
+                $lowStock[] = $product;
+            }
 
             StockMovement::create([
                 'product_id' => $product->id,
@@ -267,6 +300,19 @@ class OrderController extends Controller
             $total += (float) $product->price * $item['quantity'];
         }
 
-        return $total;
+        return [$total, $lowStock];
+    }
+
+    /** @param array<int, Product> $products */
+    private function notifyLowStock(array $products): void
+    {
+        foreach ($products as $product) {
+            $this->notifyUsers('products.edit', new LowStockAlert($product));
+        }
+    }
+
+    private function notifyUsers(string $permission, object $notification): void
+    {
+        User::permission($permission)->get()->each->notify($notification);
     }
 }

@@ -44,6 +44,7 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user()?->getRoleNames()->all() ?? [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'unreadNotifications' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
         ];
     }
 }

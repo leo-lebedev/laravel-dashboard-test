@@ -29,6 +29,9 @@ class ClientController extends Controller
                     ->orWhere('company', 'like', '%'.$search.'%')
                     ->orWhere('email', 'like', '%'.$search.'%');
             }))
+            ->when($request->string('has_orders')->isNotEmpty(), fn ($q) => $request->boolean('has_orders')
+                ? $q->whereHas('orders')
+                : $q->whereDoesntHave('orders'))
             ->withCount('orders')
             ->orderBy($sortField, $sortDir)
             ->paginate(15)
@@ -36,7 +39,7 @@ class ClientController extends Controller
 
         return Inertia::render('Clients/Index', [
             'clients' => $clients,
-            'filters' => $request->only('search', 'sort'),
+            'filters' => $request->only('search', 'sort', 'has_orders'),
         ]);
     }
 

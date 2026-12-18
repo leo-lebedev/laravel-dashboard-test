@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { watchDebounced } from '@vueuse/core';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
@@ -34,7 +34,12 @@ type Paginated<T> = {
 
 const props = defineProps<{
     products: Paginated<Product>;
-    filters: { search?: string; sort?: string };
+    filters: {
+        search?: string;
+        sort?: string;
+        active?: string;
+        min_stock?: string;
+    };
 }>();
 
 const page = usePage();
@@ -42,7 +47,9 @@ const can = (permission: string) =>
     page.props.auth.permissions.includes(permission);
 
 const search = ref(props.filters.search ?? '');
-const sort = ref(props.filters.sort || 'created_at');
+const sortBy = ref(props.filters.sort || 'created_at');
+const active = ref(props.filters.active || 'all');
+const minStock = ref(props.filters.min_stock ?? '');
 
 const sortOptions = [
     { value: 'created_at', label: 'Новые' },
@@ -60,11 +67,23 @@ function applyFilters() {
         index().url,
         {
             search: search.value || undefined,
-            sort: sort.value === 'created_at' ? undefined : sort.value,
+            sort:
+                typeof sortBy.value === 'string' &&
+                sortBy.value !== 'created_at'
+                    ? sortBy.value
+                    : undefined,
+            active: active.value === 'all' ? undefined : active.value,
+            min_stock: minStock.value || undefined,
         },
         { preserveState: true },
     );
 }
+
+const exportQuery = computed(() => ({
+    search: search.value || undefined,
+    active: active.value === 'all' ? undefined : active.value,
+    min_stock: minStock.value || undefined,
+}));
 
 watchDebounced(search, applyFilters, { debounce: 400 });
 
@@ -99,7 +118,9 @@ function confirmRemove() {
             />
             <div class="flex gap-2">
                 <Button variant="outline" as-child>
-                    <a :href="exportProducts().url">Экспорт CSV</a>
+                    <a :href="exportProducts({ query: exportQuery }).url"
+                        >Экспорт CSV</a
+                    >
                 </Button>
                 <Button v-if="can('products.create')" as-child>
                     <Link :href="create().url">Добавить товар</Link>
@@ -113,7 +134,25 @@ function confirmRemove() {
                 placeholder="Поиск по названию или SKU..."
                 class="max-w-sm"
             />
-            <Select v-model="sort" @update:model-value="applyFilters">
+            <Select v-model="active" @update:model-value="applyFilters">
+                <SelectTrigger class="w-36">
+                    <SelectValue placeholder="Активность" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Все</SelectItem>
+                    <SelectItem value="1">Активные</SelectItem>
+                    <SelectItem value="0">Неактивные</SelectItem>
+                </SelectContent>
+            </Select>
+            <Input
+                v-model="minStock"
+                type="number"
+                min="0"
+                placeholder="Остаток от…"
+                class="w-32"
+                @change="applyFilters"
+            />
+            <Select v-model="sortBy" @update:model-value="applyFilters">
                 <SelectTrigger class="w-44">
                     <SelectValue placeholder="Сортировка" />
                 </SelectTrigger>

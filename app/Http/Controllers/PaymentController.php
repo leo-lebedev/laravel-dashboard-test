@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\User;
+use App\Notifications\PaymentReceived;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -20,13 +22,15 @@ class PaymentController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $order->payments()->create([
+        $payment = $order->payments()->create([
             'amount' => $data['amount'],
             'method' => $data['method'],
             'paid_at' => $data['paid_at'] ?? now(),
             'note' => $data['note'] ?? null,
             'status' => 'paid',
         ]);
+
+        User::permission('orders.edit')->get()->each->notify(new PaymentReceived($payment));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Платёж добавлен.']);
 

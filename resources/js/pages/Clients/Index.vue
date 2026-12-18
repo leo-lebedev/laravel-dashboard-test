@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { watchDebounced } from '@vueuse/core';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,7 @@ type Paginated<T> = {
 
 const props = defineProps<{
     clients: Paginated<Client>;
-    filters: { search?: string; sort?: string };
+    filters: { search?: string; sort?: string; has_orders?: string };
 }>();
 
 const page = usePage();
@@ -41,7 +41,8 @@ const can = (permission: string) =>
     page.props.auth.permissions.includes(permission);
 
 const search = ref(props.filters.search ?? '');
-const sort = ref(props.filters.sort || 'created_at');
+const sortBy = ref(props.filters.sort || 'created_at');
+const hasOrders = ref(props.filters.has_orders || 'all');
 
 const sortOptions = [
     { value: 'created_at', label: 'Новые' },
@@ -57,11 +58,21 @@ function applyFilters() {
         index().url,
         {
             search: search.value || undefined,
-            sort: sort.value === 'created_at' ? undefined : sort.value,
+            sort:
+                typeof sortBy.value === 'string' &&
+                sortBy.value !== 'created_at'
+                    ? sortBy.value
+                    : undefined,
+            has_orders: hasOrders.value === 'all' ? undefined : hasOrders.value,
         },
         { preserveState: true },
     );
 }
+
+const exportQuery = computed(() => ({
+    search: search.value || undefined,
+    has_orders: hasOrders.value === 'all' ? undefined : hasOrders.value,
+}));
 
 watchDebounced(search, applyFilters, { debounce: 400 });
 
@@ -93,7 +104,9 @@ function confirmRemove() {
             <Heading title="Клиенты" description="Управление базой клиентов" />
             <div class="flex gap-2">
                 <Button variant="outline" as-child>
-                    <a :href="exportClients().url">Экспорт CSV</a>
+                    <a :href="exportClients({ query: exportQuery }).url"
+                        >Экспорт CSV</a
+                    >
                 </Button>
                 <Button v-if="can('clients.create')" as-child>
                     <Link :href="create().url">Добавить клиента</Link>
@@ -107,7 +120,17 @@ function confirmRemove() {
                 placeholder="Поиск по имени, компании или email..."
                 class="max-w-sm"
             />
-            <Select v-model="sort" @update:model-value="applyFilters">
+            <Select v-model="hasOrders" @update:model-value="applyFilters">
+                <SelectTrigger class="w-44">
+                    <SelectValue placeholder="Заказы" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Все</SelectItem>
+                    <SelectItem value="1">С заказами</SelectItem>
+                    <SelectItem value="0">Без заказов</SelectItem>
+                </SelectContent>
+            </Select>
+            <Select v-model="sortBy" @update:model-value="applyFilters">
                 <SelectTrigger class="w-44">
                     <SelectValue placeholder="Сортировка" />
                 </SelectTrigger>

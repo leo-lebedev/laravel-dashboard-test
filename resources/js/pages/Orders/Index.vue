@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { watchDebounced } from '@vueuse/core';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,10 +38,12 @@ const props = defineProps<{
     filters: {
         search?: string;
         status?: string;
+        user_id?: string;
         date_from?: string;
         date_to?: string;
         sort?: string;
     };
+    managers: { id: number; name: string }[];
 }>();
 
 const page = usePage();
@@ -52,7 +54,8 @@ const search = ref(props.filters.search ?? '');
 const status = ref(props.filters.status || 'all');
 const dateFrom = ref(props.filters.date_from ?? '');
 const dateTo = ref(props.filters.date_to ?? '');
-const sort = ref(props.filters.sort || 'created_at');
+const sortBy = ref(props.filters.sort || 'created_at');
+const managerId = ref(props.filters.user_id || 'all');
 
 const sortOptions = [
     { value: 'created_at', label: 'Дата (новые)' },
@@ -78,11 +81,24 @@ function applyFilters() {
             status: status.value === 'all' ? undefined : status.value,
             date_from: dateFrom.value || undefined,
             date_to: dateTo.value || undefined,
-            sort: sort.value === 'created_at' ? undefined : sort.value,
+            user_id: managerId.value === 'all' ? undefined : managerId.value,
+            sort:
+                typeof sortBy.value === 'string' &&
+                sortBy.value !== 'created_at'
+                    ? sortBy.value
+                    : undefined,
         },
         { preserveState: true },
     );
 }
+
+const exportQuery = computed(() => ({
+    search: search.value || undefined,
+    status: status.value === 'all' ? undefined : status.value,
+    user_id: managerId.value === 'all' ? undefined : managerId.value,
+    date_from: dateFrom.value || undefined,
+    date_to: dateTo.value || undefined,
+}));
 
 watchDebounced(search, applyFilters, { debounce: 400 });
 </script>
@@ -101,7 +117,9 @@ watchDebounced(search, applyFilters, { debounce: 400 });
                     <Link :href="create().url">Новый заказ</Link>
                 </Button>
                 <Button variant="outline" as-child>
-                    <a :href="exportOrders().url">Экспорт CSV</a>
+                    <a :href="exportOrders({ query: exportQuery }).url"
+                        >Экспорт CSV</a
+                    >
                 </Button>
             </div>
         </div>
@@ -123,6 +141,21 @@ watchDebounced(search, applyFilters, { debounce: 400 });
                     </SelectItem>
                 </SelectContent>
             </Select>
+            <Select v-model="managerId" @update:model-value="applyFilters">
+                <SelectTrigger class="w-44">
+                    <SelectValue placeholder="Все менеджеры" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Все менеджеры</SelectItem>
+                    <SelectItem
+                        v-for="m in managers"
+                        :key="m.id"
+                        :value="String(m.id)"
+                    >
+                        {{ m.name }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
             <Input
                 v-model="dateFrom"
                 type="date"
@@ -135,7 +168,7 @@ watchDebounced(search, applyFilters, { debounce: 400 });
                 class="w-40"
                 @change="applyFilters"
             />
-            <Select v-model="sort" @update:model-value="applyFilters">
+            <Select v-model="sortBy" @update:model-value="applyFilters">
                 <SelectTrigger class="w-44">
                     <SelectValue placeholder="Сортировка" />
                 </SelectTrigger>

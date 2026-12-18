@@ -3,6 +3,7 @@
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
@@ -41,6 +42,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('orders/create', [OrderController::class, 'create'])->middleware('permission:orders.create')->name('orders.create');
         Route::post('orders', [OrderController::class, 'store'])->middleware('permission:orders.create')->name('orders.store');
         Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
         Route::get('orders/{order}/edit', [OrderController::class, 'edit'])->middleware('permission:orders.edit')->name('orders.edit');
         Route::put('orders/{order}/items', [OrderController::class, 'updateItems'])->middleware('permission:orders.edit')->name('orders.items.update');
         Route::put('orders/{order}', [OrderController::class, 'update'])->middleware('permission:orders.edit')->name('orders.update');
@@ -58,6 +60,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('reports', [ReportsController::class, 'index'])->middleware('permission:reports.view')->name('reports.index');
 
     Route::get('search', [SearchController::class, 'global'])->middleware('permission:dashboard.view')->name('search.global');
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
 });
 
 require __DIR__.'/settings.php';

@@ -15,7 +15,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { destroy, edit as editOrder, update } from '@/routes/orders';
+import { destroy, edit as editOrder, invoice, update } from '@/routes/orders';
 import { store as storePayment } from '@/routes/orders/payments';
 import { destroy as destroyPayment } from '@/routes/payments';
 import { formatDateTime, formatPrice } from '@/lib/format';
@@ -138,6 +138,9 @@ function confirmRemove() {
                 :title="`Заказ #${order.id}`"
             />
             <div class="flex gap-2">
+                <Button variant="outline" as-child>
+                    <Link :href="invoice(order.id).url">Инвойс</Link>
+                </Button>
                 <Button
                     v-if="
                         can('orders.edit') &&
