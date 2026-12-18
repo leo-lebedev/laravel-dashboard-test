@@ -72,6 +72,10 @@ const statusForm = useForm({
 
 const statusVariant = orderStatusVariant;
 
+const isTerminal = computed(() =>
+    ['completed', 'cancelled'].includes(props.order.status),
+);
+
 const paymentMethodLabels: Record<string, string> = {
     cash: 'Наличные',
     card: 'Карта',
@@ -312,7 +316,7 @@ function confirmRemove() {
                                 </div>
                             </div>
                             <Button
-                                v-if="can('orders.edit')"
+                                v-if="can('orders.edit') && !isTerminal"
                                 variant="ghost"
                                 size="sm"
                                 class="shrink-0 text-destructive"
@@ -329,7 +333,7 @@ function confirmRemove() {
                         </p>
 
                         <form
-                            v-if="can('orders.edit')"
+                            v-if="can('orders.edit') && !isTerminal"
                             class="space-y-2 border-t border-border/40 pt-3"
                             @submit.prevent="submitPayment"
                         >
@@ -391,14 +395,14 @@ function confirmRemove() {
                     </CardContent>
                 </Card>
 
-                <Card v-if="can('orders.edit')">
+                <Card v-if="can('orders.edit') && !isTerminal">
                     <CardHeader>
                         <CardTitle>Обновить</CardTitle>
                     </CardHeader>
                     <CardContent class="space-y-3">
                         <div class="grid gap-2">
                             <Label>Статус</Label>
-                            <Select v-model="statusForm.status">
+                            <Select v-model="statusForm.status" :disabled="isTerminal">
                                 <SelectTrigger>
                                     <SelectValue />
                                 </SelectTrigger>
@@ -415,10 +419,14 @@ function confirmRemove() {
                         </div>
                         <div class="grid gap-2">
                             <Label for="notes">Примечания</Label>
-                            <Input id="notes" v-model="statusForm.notes" />
+                            <Input
+                                id="notes"
+                                v-model="statusForm.notes"
+                                :disabled="isTerminal"
+                            />
                         </div>
                         <Button
-                            :disabled="statusForm.processing"
+                            :disabled="statusForm.processing || isTerminal"
                             class="w-full"
                             @click="saveStatus"
                         >

@@ -138,7 +138,7 @@ function submit() {
             </div>
 
             <div class="flex items-center gap-2">
-                <Checkbox id="is_active" v-model:checked="form.is_active" />
+                <Checkbox id="is_active" v-model="form.is_active" />
                 <Label for="is_active">Активен</Label>
             </div>
 

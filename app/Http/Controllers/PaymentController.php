@@ -15,6 +15,15 @@ class PaymentController extends Controller
 {
     public function store(Request $request, Order $order): RedirectResponse
     {
+        if (in_array($order->status, Order::TERMINAL_STATUSES, true)) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'Нельзя добавить платёж к завершённому или отменённому заказу.',
+            ]);
+
+            return back();
+        }
+
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
             'method' => ['required', Rule::in(Payment::METHODS)],
@@ -40,6 +49,16 @@ class PaymentController extends Controller
     public function destroy(Payment $payment): RedirectResponse
     {
         $order = $payment->order;
+
+        if (in_array($order->status, Order::TERMINAL_STATUSES, true)) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'Нельзя удалить платёж у завершённого или отменённого заказа.',
+            ]);
+
+            return back();
+        }
+
         $payment->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Платёж удалён.']);
