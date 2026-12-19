@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { HTMLAttributes, Ref } from "vue"
-import { defaultDocument, useEventListener, useMediaQuery, useVModel } from "@vueuse/core"
+import { defaultDocument, useEventListener, useVModel } from "@vueuse/core"
 import { TooltipProvider } from "reka-ui"
-import { computed, ref } from "vue"
+import { computed, onMounted, onUnmounted, ref } from "vue"
 import { cn } from "@/lib/utils"
 import { provideSidebarContext, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_KEYBOARD_SHORTCUT, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from "./utils"
 
@@ -19,8 +19,26 @@ const emits = defineEmits<{
   "update:open": [open: boolean]
 }>()
 
-const isMobile = useMediaQuery("(max-width: 768px)")
+// Evaluate the media query only after mount so SSR and the first client
+// render agree (desktop markup), avoiding hydration mismatches on mobile.
+const isMobile = ref(false)
 const openMobile = ref(false)
+
+let mediaQuery: MediaQueryList | null = null
+
+function onMediaChange(event: MediaQueryListEvent) {
+  isMobile.value = event.matches
+}
+
+onMounted(() => {
+  mediaQuery = window.matchMedia("(max-width: 768px)")
+  isMobile.value = mediaQuery.matches
+  mediaQuery.addEventListener("change", onMediaChange)
+})
+
+onUnmounted(() => {
+  mediaQuery?.removeEventListener("change", onMediaChange)
+})
 
 const open = useVModel(props, "open", emits, {
   defaultValue: props.defaultOpen ?? false,

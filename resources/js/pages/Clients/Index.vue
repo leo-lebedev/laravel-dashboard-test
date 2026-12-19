@@ -100,9 +100,9 @@ function confirmRemove() {
     <Head title="Клиенты" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <Heading title="Клиенты" description="Управление базой клиентов" />
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <Button variant="outline" as-child>
                     <a :href="exportClients({ query: exportQuery }).url"
                         >Экспорт CSV</a
@@ -114,7 +114,7 @@ function confirmRemove() {
             </div>
         </div>
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <Input
                 v-model="search"
                 placeholder="Поиск по имени, компании или email..."
@@ -149,63 +149,137 @@ function confirmRemove() {
         <div
             class="overflow-hidden rounded-2xl border border-border/50 bg-card/70 shadow-lg shadow-black/5 backdrop-blur-md dark:shadow-black/30"
         >
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-3 font-medium">Имя</th>
-                        <th class="px-4 py-3 font-medium">Компания</th>
-                        <th class="px-4 py-3 font-medium">Email</th>
-                        <th class="px-4 py-3 font-medium">Телефон</th>
-                        <th class="px-4 py-3 font-medium">Заказы</th>
-                        <th class="px-4 py-3 text-right font-medium">
-                            Действия
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="client in clients.data"
-                        :key="client.id"
-                        class="border-t border-border/40 transition-colors hover:bg-muted/50"
-                    >
-                        <td class="px-4 py-3">{{ client.name }}</td>
-                        <td class="px-4 py-3">{{ client.company ?? '—' }}</td>
-                        <td class="px-4 py-3">{{ client.email ?? '—' }}</td>
-                        <td class="px-4 py-3">{{ client.phone ?? '—' }}</td>
-                        <td class="px-4 py-3">{{ client.orders_count }}</td>
-                        <td class="px-4 py-3 text-right">
-                            <div class="flex justify-end gap-2">
-                                <Button
-                                    v-if="can('clients.edit')"
-                                    variant="outline"
-                                    size="sm"
-                                    as-child
-                                >
-                                    <Link :href="edit(client.id).url"
-                                        >Редактировать</Link
-                                    >
-                                </Button>
-                                <Button
-                                    v-if="can('clients.delete')"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="remove(client)"
-                                >
-                                    Удалить
-                                </Button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="clients.data.length === 0">
-                        <td
-                            colspan="6"
-                            class="px-4 py-8 text-center text-muted-foreground"
+            <div class="hidden md:block">
+                <table class="w-full text-sm">
+                    <thead class="bg-muted/50 text-left">
+                        <tr>
+                            <th class="px-4 py-3 font-medium">Имя</th>
+                            <th class="px-4 py-3 font-medium">Компания</th>
+                            <th class="px-4 py-3 font-medium">Email</th>
+                            <th class="px-4 py-3 font-medium">Телефон</th>
+                            <th class="px-4 py-3 font-medium">Заказы</th>
+                            <th class="px-4 py-3 text-right font-medium">
+                                Действия
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="client in clients.data"
+                            :key="client.id"
+                            class="border-t border-border/40 transition-colors hover:bg-muted/50"
                         >
-                            Клиенты не найдены.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                            <td class="px-4 py-3">{{ client.name }}</td>
+                            <td class="px-4 py-3">
+                                {{ client.company ?? '—' }}
+                            </td>
+                            <td class="px-4 py-3">{{ client.email ?? '—' }}</td>
+                            <td class="px-4 py-3">{{ client.phone ?? '—' }}</td>
+                            <td class="px-4 py-3">{{ client.orders_count }}</td>
+                            <td class="px-4 py-3 text-right">
+                                <div class="flex justify-end gap-2">
+                                    <Button
+                                        v-if="can('clients.edit')"
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
+                                        <Link :href="edit(client.id).url"
+                                            >Редактировать</Link
+                                        >
+                                    </Button>
+                                    <Button
+                                        v-if="can('clients.delete')"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="remove(client)"
+                                    >
+                                        Удалить
+                                    </Button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="clients.data.length === 0">
+                            <td
+                                colspan="6"
+                                class="px-4 py-8 text-center text-muted-foreground"
+                            >
+                                Клиенты не найдены.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <ul class="divide-y divide-border/40 md:hidden">
+                <li
+                    v-for="client in clients.data"
+                    :key="client.id"
+                    class="space-y-2 p-4"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <Link
+                            v-if="can('clients.edit')"
+                            :href="edit(client.id).url"
+                            class="font-display font-medium hover:underline"
+                        >
+                            {{ client.name }}
+                        </Link>
+                        <span v-else class="font-display font-medium">
+                            {{ client.name }}
+                        </span>
+                        <span class="text-sm text-muted-foreground">
+                            {{ client.orders_count }} зак.
+                        </span>
+                    </div>
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Компания
+                            </dt>
+                            <dd>{{ client.company ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">Email</dt>
+                            <dd class="break-all">{{ client.email ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Телефон
+                            </dt>
+                            <dd>{{ client.phone ?? '—' }}</dd>
+                        </div>
+                    </dl>
+                    <div class="flex gap-2">
+                        <Button
+                            v-if="can('clients.edit')"
+                            variant="outline"
+                            size="sm"
+                            class="flex-1"
+                            as-child
+                        >
+                            <Link :href="edit(client.id).url"
+                                >Редактировать</Link
+                            >
+                        </Button>
+                        <Button
+                            v-if="can('clients.delete')"
+                            variant="destructive"
+                            size="sm"
+                            class="flex-1"
+                            @click="remove(client)"
+                        >
+                            Удалить
+                        </Button>
+                    </div>
+                </li>
+                <li
+                    v-if="clients.data.length === 0"
+                    class="px-4 py-8 text-center text-muted-foreground"
+                >
+                    Клиенты не найдены.
+                </li>
+            </ul>
         </div>
 
         <ConfirmDialog

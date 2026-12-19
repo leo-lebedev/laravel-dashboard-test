@@ -434,7 +434,7 @@ const ordersByStatusUrl = (status: string) =>
                                 </td>
                                 <td class="px-4 py-3">
                                     <span
-                                        class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                                        class="inline-flex items-center justify-center rounded-full border px-2.5 py-0.5 text-center text-xs font-medium"
                                         :class="{
                                             'border-emerald-400/30 bg-emerald-400/10 text-emerald-600 dark:text-emerald-300':
                                                 order.status === 'completed',

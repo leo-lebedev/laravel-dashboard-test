@@ -136,12 +136,12 @@ function confirmRemove() {
     <Head :title="`Заказ #${order.id}`" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <Heading
                 :description="`Создан ${formatDateTime(order.created_at)}`"
                 :title="`Заказ #${order.id}`"
             />
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <Button variant="outline" as-child>
                     <Link :href="invoice(order.id).url">Инвойс</Link>
                 </Button>
@@ -173,54 +173,57 @@ function confirmRemove() {
                     <CardTitle>Позиции</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <table class="w-full text-sm">
-                        <thead class="text-left text-muted-foreground">
-                            <tr>
-                                <th class="pb-2 font-medium">Товар</th>
-                                <th class="pb-2 font-medium">Артикул</th>
-                                <th class="pb-2 font-medium">Кол-во</th>
-                                <th class="pb-2 font-medium">Цена</th>
-                                <th class="pb-2 text-right font-medium">
-                                    Сумма
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="item in order.items"
-                                :key="item.id"
-                                class="border-t border-border/40 transition-colors hover:bg-muted/50"
-                            >
-                                <td class="py-2">
-                                    {{ item.product?.name ?? '—' }}
-                                </td>
-                                <td class="py-2 font-mono text-xs">
-                                    {{ item.product?.sku ?? '—' }}
-                                </td>
-                                <td class="py-2">{{ item.quantity }}</td>
-                                <td class="py-2">
-                                    {{ formatPrice(item.price) }}
-                                </td>
-                                <td class="py-2 text-right">
-                                    {{
-                                        formatPrice(
-                                            Number(item.price) * item.quantity,
-                                        )
-                                    }}
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tfoot>
-                            <tr class="border-t font-semibold">
-                                <td class="py-2 text-right" colspan="4">
-                                    Итого
-                                </td>
-                                <td class="py-2 text-right">
-                                    {{ formatPrice(order.total) }}
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="text-left text-muted-foreground">
+                                <tr>
+                                    <th class="pb-2 font-medium">Товар</th>
+                                    <th class="pb-2 font-medium">Артикул</th>
+                                    <th class="pb-2 font-medium">Кол-во</th>
+                                    <th class="pb-2 font-medium">Цена</th>
+                                    <th class="pb-2 text-right font-medium">
+                                        Сумма
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="item in order.items"
+                                    :key="item.id"
+                                    class="border-t border-border/40 transition-colors hover:bg-muted/50"
+                                >
+                                    <td class="py-2">
+                                        {{ item.product?.name ?? '—' }}
+                                    </td>
+                                    <td class="py-2 font-mono text-xs">
+                                        {{ item.product?.sku ?? '—' }}
+                                    </td>
+                                    <td class="py-2">{{ item.quantity }}</td>
+                                    <td class="py-2">
+                                        {{ formatPrice(item.price) }}
+                                    </td>
+                                    <td class="py-2 text-right">
+                                        {{
+                                            formatPrice(
+                                                Number(item.price) *
+                                                    item.quantity,
+                                            )
+                                        }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="border-t font-semibold">
+                                    <td class="py-2 text-right" colspan="4">
+                                        Итого
+                                    </td>
+                                    <td class="py-2 text-right">
+                                        {{ formatPrice(order.total) }}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
                 </CardContent>
             </Card>
 
@@ -402,7 +405,10 @@ function confirmRemove() {
                     <CardContent class="space-y-3">
                         <div class="grid gap-2">
                             <Label>Статус</Label>
-                            <Select v-model="statusForm.status" :disabled="isTerminal">
+                            <Select
+                                v-model="statusForm.status"
+                                :disabled="isTerminal"
+                            >
                                 <SelectTrigger>
                                     <SelectValue />
                                 </SelectTrigger>

@@ -111,12 +111,12 @@ function confirmRemove() {
     <Head title="Товары" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <Heading
                 title="Товары"
                 description="Управление каталогом товаров"
             />
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <Button variant="outline" as-child>
                     <a :href="exportProducts({ query: exportQuery }).url"
                         >Экспорт CSV</a
@@ -128,7 +128,7 @@ function confirmRemove() {
             </div>
         </div>
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <Input
                 v-model="search"
                 placeholder="Поиск по названию или SKU..."
@@ -171,87 +171,175 @@ function confirmRemove() {
         <div
             class="overflow-hidden rounded-2xl border border-border/50 bg-card/70 shadow-lg shadow-black/5 backdrop-blur-md dark:shadow-black/30"
         >
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-3 font-medium">Название</th>
-                        <th class="px-4 py-3 font-medium">SKU</th>
-                        <th class="px-4 py-3 font-medium">Цена</th>
-                        <th class="px-4 py-3 font-medium">Остаток</th>
-                        <th class="px-4 py-3 font-medium">Статус</th>
-                        <th class="px-4 py-3 text-right font-medium">
-                            Действия
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="product in products.data"
-                        :key="product.id"
-                        class="border-t border-border/40 transition-colors hover:bg-muted/50"
-                    >
-                        <td class="px-4 py-3">{{ product.name }}</td>
-                        <td class="px-4 py-3 font-mono text-xs">
-                            {{ product.sku }}
-                        </td>
-                        <td class="px-4 py-3">
-                            {{ formatPrice(product.price) }}
-                        </td>
-                        <td class="px-4 py-3">
-                            <Badge
-                                :variant="
-                                    product.stock <= 5
-                                        ? 'destructive'
-                                        : 'secondary'
-                                "
-                            >
-                                {{ product.stock }}
-                            </Badge>
-                        </td>
-                        <td class="px-4 py-3">
-                            <Badge
-                                :variant="
-                                    product.is_active ? 'default' : 'outline'
-                                "
-                            >
-                                {{
-                                    product.is_active ? 'Активен' : 'Неактивен'
-                                }}
-                            </Badge>
-                        </td>
-                        <td class="px-4 py-3 text-right">
-                            <div class="flex justify-end gap-2">
-                                <Button
-                                    v-if="can('products.edit')"
-                                    variant="outline"
-                                    size="sm"
-                                    as-child
-                                >
-                                    <Link :href="edit(product.id).url"
-                                        >Редактировать</Link
-                                    >
-                                </Button>
-                                <Button
-                                    v-if="can('products.delete')"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="remove(product)"
-                                >
-                                    Удалить
-                                </Button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="products.data.length === 0">
-                        <td
-                            colspan="6"
-                            class="px-4 py-8 text-center text-muted-foreground"
+            <div class="hidden md:block">
+                <table class="w-full text-sm">
+                    <thead class="bg-muted/50 text-left">
+                        <tr>
+                            <th class="px-4 py-3 font-medium">Название</th>
+                            <th class="px-4 py-3 font-medium">SKU</th>
+                            <th class="px-4 py-3 font-medium">Цена</th>
+                            <th class="px-4 py-3 font-medium">Остаток</th>
+                            <th class="px-4 py-3 font-medium">Статус</th>
+                            <th class="px-4 py-3 text-right font-medium">
+                                Действия
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="product in products.data"
+                            :key="product.id"
+                            class="border-t border-border/40 transition-colors hover:bg-muted/50"
                         >
-                            Товары не найдены.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                            <td class="px-4 py-3">{{ product.name }}</td>
+                            <td class="px-4 py-3 font-mono text-xs">
+                                {{ product.sku }}
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ formatPrice(product.price) }}
+                            </td>
+                            <td class="px-4 py-3">
+                                <Badge
+                                    :variant="
+                                        product.stock <= 5
+                                            ? 'destructive'
+                                            : 'secondary'
+                                    "
+                                >
+                                    {{ product.stock }}
+                                </Badge>
+                            </td>
+                            <td class="px-4 py-3">
+                                <Badge
+                                    :variant="
+                                        product.is_active
+                                            ? 'default'
+                                            : 'outline'
+                                    "
+                                >
+                                    {{
+                                        product.is_active
+                                            ? 'Активен'
+                                            : 'Неактивен'
+                                    }}
+                                </Badge>
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                                <div class="flex justify-end gap-2">
+                                    <Button
+                                        v-if="can('products.edit')"
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
+                                        <Link :href="edit(product.id).url"
+                                            >Редактировать</Link
+                                        >
+                                    </Button>
+                                    <Button
+                                        v-if="can('products.delete')"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="remove(product)"
+                                    >
+                                        Удалить
+                                    </Button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="products.data.length === 0">
+                            <td
+                                colspan="6"
+                                class="px-4 py-8 text-center text-muted-foreground"
+                            >
+                                Товары не найдены.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <ul class="divide-y divide-border/40 md:hidden">
+                <li
+                    v-for="product in products.data"
+                    :key="product.id"
+                    class="space-y-2 p-4"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <Link
+                            v-if="can('products.edit')"
+                            :href="edit(product.id).url"
+                            class="font-display font-medium hover:underline"
+                        >
+                            {{ product.name }}
+                        </Link>
+                        <span v-else class="font-display font-medium">
+                            {{ product.name }}
+                        </span>
+                        <Badge
+                            :variant="product.is_active ? 'default' : 'outline'"
+                        >
+                            {{ product.is_active ? 'Активен' : 'Неактивен' }}
+                        </Badge>
+                    </div>
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                        <div>
+                            <dt class="text-xs text-muted-foreground">SKU</dt>
+                            <dd class="font-mono text-xs">{{ product.sku }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">Цена</dt>
+                            <dd class="font-medium">
+                                {{ formatPrice(product.price) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Остаток
+                            </dt>
+                            <dd>
+                                <Badge
+                                    :variant="
+                                        product.stock <= 5
+                                            ? 'destructive'
+                                            : 'secondary'
+                                    "
+                                >
+                                    {{ product.stock }}
+                                </Badge>
+                            </dd>
+                        </div>
+                    </dl>
+                    <div class="flex gap-2">
+                        <Button
+                            v-if="can('products.edit')"
+                            variant="outline"
+                            size="sm"
+                            class="flex-1"
+                            as-child
+                        >
+                            <Link :href="edit(product.id).url"
+                                >Редактировать</Link
+                            >
+                        </Button>
+                        <Button
+                            v-if="can('products.delete')"
+                            variant="destructive"
+                            size="sm"
+                            class="flex-1"
+                            @click="remove(product)"
+                        >
+                            Удалить
+                        </Button>
+                    </div>
+                </li>
+                <li
+                    v-if="products.data.length === 0"
+                    class="px-4 py-8 text-center text-muted-foreground"
+                >
+                    Товары не найдены.
+                </li>
+            </ul>
         </div>
 
         <ConfirmDialog

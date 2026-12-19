@@ -160,60 +160,65 @@ function submit() {
                 <CardTitle class="text-base">Движения по складу</CardTitle>
             </CardHeader>
             <CardContent>
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="text-left text-muted-foreground">
-                            <th class="pb-2 font-medium">Дата</th>
-                            <th class="pb-2 font-medium">Тип</th>
-                            <th class="pb-2 font-medium">Кол-во</th>
-                            <th class="pb-2 font-medium">Остаток</th>
-                            <th class="pb-2 font-medium">Пользователь</th>
-                            <th class="pb-2 font-medium">Заказ</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="m in movements"
-                            :key="m.id"
-                            class="border-t border-border/40"
-                        >
-                            <td class="py-2 text-muted-foreground">
-                                {{ formatDateTime(m.created_at) }}
-                            </td>
-                            <td class="py-2">
-                                <Badge variant="secondary">
-                                    {{ movementTypeLabels[m.type] ?? m.type }}
-                                </Badge>
-                            </td>
-                            <td
-                                class="py-2 font-medium"
-                                :class="
-                                    m.quantity < 0
-                                        ? 'text-red-500 dark:text-red-400'
-                                        : 'text-emerald-600 dark:text-emerald-400'
-                                "
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-muted-foreground">
+                                <th class="pb-2 font-medium">Дата</th>
+                                <th class="pb-2 font-medium">Тип</th>
+                                <th class="pb-2 font-medium">Кол-во</th>
+                                <th class="pb-2 font-medium">Остаток</th>
+                                <th class="pb-2 font-medium">Пользователь</th>
+                                <th class="pb-2 font-medium">Заказ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="m in movements"
+                                :key="m.id"
+                                class="border-t border-border/40"
                             >
-                                {{ m.quantity > 0 ? '+' : '' }}{{ m.quantity }}
-                            </td>
-                            <td class="py-2">{{ m.stock_after }}</td>
-                            <td class="py-2 text-muted-foreground">
-                                {{ m.user?.name ?? '—' }}
-                            </td>
-                            <td class="py-2">
-                                <Link
-                                    v-if="m.order"
-                                    :href="showOrder(m.order.id).url"
-                                    class="text-primary hover:underline"
+                                <td class="py-2 text-muted-foreground">
+                                    {{ formatDateTime(m.created_at) }}
+                                </td>
+                                <td class="py-2">
+                                    <Badge variant="secondary">
+                                        {{
+                                            movementTypeLabels[m.type] ?? m.type
+                                        }}
+                                    </Badge>
+                                </td>
+                                <td
+                                    class="py-2 font-medium"
+                                    :class="
+                                        m.quantity < 0
+                                            ? 'text-red-500 dark:text-red-400'
+                                            : 'text-emerald-600 dark:text-emerald-400'
+                                    "
                                 >
-                                    #{{ m.order.id }}
-                                </Link>
-                                <span v-else class="text-muted-foreground"
-                                    >—</span
-                                >
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                    {{ m.quantity > 0 ? '+' : ''
+                                    }}{{ m.quantity }}
+                                </td>
+                                <td class="py-2">{{ m.stock_after }}</td>
+                                <td class="py-2 text-muted-foreground">
+                                    {{ m.user?.name ?? '—' }}
+                                </td>
+                                <td class="py-2">
+                                    <Link
+                                        v-if="m.order"
+                                        :href="showOrder(m.order.id).url"
+                                        class="text-primary hover:underline"
+                                    >
+                                        #{{ m.order.id }}
+                                    </Link>
+                                    <span v-else class="text-muted-foreground"
+                                        >—</span
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </CardContent>
         </Card>
     </div>

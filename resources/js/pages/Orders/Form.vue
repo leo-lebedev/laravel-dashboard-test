@@ -244,11 +244,13 @@ function submit() {
                 <InputError :message="form.errors.notes" />
             </div>
 
-            <div class="flex items-center justify-between border-t pt-4">
+            <div
+                class="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+            >
                 <div class="text-lg font-semibold">
                     Предварительная сумма: {{ formatPrice(estimatedTotal) }}
                 </div>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="form.processing">
                         {{ isEdit ? 'Сохранить позиции' : 'Создать заказ' }}
                     </Button>

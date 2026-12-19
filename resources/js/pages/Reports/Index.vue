@@ -152,44 +152,48 @@ const totalYear = computed(() =>
                 <CardTitle>Топ товаров по выручке</CardTitle>
             </CardHeader>
             <CardContent>
-                <table class="w-full text-sm">
-                    <thead class="text-left text-muted-foreground">
-                        <tr>
-                            <th class="pb-2 font-medium">#</th>
-                            <th class="pb-2 font-medium">Товар</th>
-                            <th class="pb-2 font-medium">Продано</th>
-                            <th class="pb-2 text-right font-medium">Выручка</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="(product, i) in topProducts"
-                            :key="product.id"
-                            class="border-t border-border/40 transition-colors hover:bg-muted/50"
-                        >
-                            <td class="py-2.5 text-muted-foreground">
-                                {{ i + 1 }}
-                            </td>
-                            <td class="py-2.5 font-medium">
-                                {{ product.name }}
-                            </td>
-                            <td class="py-2.5 text-muted-foreground">
-                                {{ product.qty }} шт.
-                            </td>
-                            <td class="py-2.5 text-right font-semibold">
-                                {{ formatPrice(product.revenue) }}
-                            </td>
-                        </tr>
-                        <tr v-if="topProducts.length === 0">
-                            <td
-                                colspan="4"
-                                class="py-6 text-center text-muted-foreground"
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="text-left text-muted-foreground">
+                            <tr>
+                                <th class="pb-2 font-medium">#</th>
+                                <th class="pb-2 font-medium">Товар</th>
+                                <th class="pb-2 font-medium">Продано</th>
+                                <th class="pb-2 text-right font-medium">
+                                    Выручка
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="(product, i) in topProducts"
+                                :key="product.id"
+                                class="border-t border-border/40 transition-colors hover:bg-muted/50"
                             >
-                                Нет данных.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                <td class="py-2.5 text-muted-foreground">
+                                    {{ i + 1 }}
+                                </td>
+                                <td class="py-2.5 font-medium">
+                                    {{ product.name }}
+                                </td>
+                                <td class="py-2.5 text-muted-foreground">
+                                    {{ product.qty }} шт.
+                                </td>
+                                <td class="py-2.5 text-right font-semibold">
+                                    {{ formatPrice(product.revenue) }}
+                                </td>
+                            </tr>
+                            <tr v-if="topProducts.length === 0">
+                                <td
+                                    colspan="4"
+                                    class="py-6 text-center text-muted-foreground"
+                                >
+                                    Нет данных.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </CardContent>
         </Card>
     </div>

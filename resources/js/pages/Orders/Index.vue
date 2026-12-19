@@ -107,12 +107,12 @@ watchDebounced(search, applyFilters, { debounce: 400 });
     <Head title="Заказы" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <Heading
                 description="Управление заказами клиентов"
                 title="Заказы"
             />
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <Button v-if="can('orders.create')" as-child>
                     <Link :href="create().url">Новый заказ</Link>
                 </Button>
@@ -187,64 +187,128 @@ watchDebounced(search, applyFilters, { debounce: 400 });
         <div
             class="overflow-hidden rounded-2xl border border-border/50 bg-card/70 shadow-lg shadow-black/5 backdrop-blur-md dark:shadow-black/30"
         >
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-3 font-medium">#</th>
-                        <th class="px-4 py-3 font-medium">Клиент</th>
-                        <th class="px-4 py-3 font-medium">Менеджер</th>
-                        <th class="px-4 py-3 font-medium">Статус</th>
-                        <th class="px-4 py-3 font-medium">Сумма</th>
-                        <th class="px-4 py-3 font-medium">Дата</th>
-                        <th class="px-4 py-3 text-right font-medium">
-                            Действия
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="order in orders.data"
-                        :key="order.id"
-                        class="border-t border-border/40 transition-colors hover:bg-muted/50"
-                    >
-                        <td class="px-4 py-3 font-mono text-xs">
-                            #{{ order.id }}
-                        </td>
-                        <td class="px-4 py-3">
-                            {{ order.client?.name ?? '—' }}
-                        </td>
-                        <td class="px-4 py-3">{{ order.user?.name ?? '—' }}</td>
-                        <td class="px-4 py-3">
-                            <Badge
-                                :variant="
-                                    statusVariant[order.status] ?? 'secondary'
-                                "
-                            >
-                                {{ orderStatusLabel(order.status) }}
-                            </Badge>
-                        </td>
-                        <td class="px-4 py-3">
-                            {{ formatPrice(order.total) }}
-                        </td>
-                        <td class="px-4 py-3">
-                            {{ formatDate(order.created_at) }}
-                        </td>
-                        <td class="px-4 py-3 text-right">
-                            <Button as-child size="sm" variant="outline">
-                                <Link :href="show(order.id).url">Просмотр</Link>
-                            </Button>
-                        </td>
-                    </tr>
-                    <tr v-if="orders.data.length === 0">
-                        <td
-                            class="px-4 py-8 text-center text-muted-foreground"
-                            colspan="7"
+            <div class="hidden md:block">
+                <table class="w-full text-sm">
+                    <thead class="bg-muted/50 text-left">
+                        <tr>
+                            <th class="px-4 py-3 font-medium">#</th>
+                            <th class="px-4 py-3 font-medium">Клиент</th>
+                            <th class="px-4 py-3 font-medium">Менеджер</th>
+                            <th class="px-4 py-3 font-medium">Статус</th>
+                            <th class="px-4 py-3 font-medium">Сумма</th>
+                            <th class="px-4 py-3 font-medium">Дата</th>
+                            <th class="px-4 py-3 text-right font-medium">
+                                Действия
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="order in orders.data"
+                            :key="order.id"
+                            class="border-t border-border/40 transition-colors hover:bg-muted/50"
                         >
-                            Заказы не найдены.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                            <td class="px-4 py-3 font-mono text-xs">
+                                #{{ order.id }}
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ order.client?.name ?? '—' }}
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ order.user?.name ?? '—' }}
+                            </td>
+                            <td class="px-4 py-3">
+                                <Badge
+                                    :variant="
+                                        statusVariant[order.status] ??
+                                        'secondary'
+                                    "
+                                >
+                                    {{ orderStatusLabel(order.status) }}
+                                </Badge>
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ formatPrice(order.total) }}
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ formatDate(order.created_at) }}
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                                <Button as-child size="sm" variant="outline">
+                                    <Link :href="show(order.id).url"
+                                        >Просмотр</Link
+                                    >
+                                </Button>
+                            </td>
+                        </tr>
+                        <tr v-if="orders.data.length === 0">
+                            <td
+                                class="px-4 py-8 text-center text-muted-foreground"
+                                colspan="7"
+                            >
+                                Заказы не найдены.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <ul class="divide-y divide-border/40 md:hidden">
+                <li
+                    v-for="order in orders.data"
+                    :key="order.id"
+                    class="space-y-2 p-4"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <Link
+                            :href="show(order.id).url"
+                            class="font-display font-medium hover:underline"
+                        >
+                            #{{ order.id }}
+                        </Link>
+                        <Badge
+                            :variant="
+                                statusVariant[order.status] ?? 'secondary'
+                            "
+                        >
+                            {{ orderStatusLabel(order.status) }}
+                        </Badge>
+                    </div>
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Клиент
+                            </dt>
+                            <dd>{{ order.client?.name ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Менеджер
+                            </dt>
+                            <dd>{{ order.user?.name ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">Сумма</dt>
+                            <dd class="font-medium">
+                                {{ formatPrice(order.total) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">Дата</dt>
+                            <dd>{{ formatDate(order.created_at) }}</dd>
+                        </div>
+                    </dl>
+                    <Button as-child size="sm" variant="outline" class="w-full">
+                        <Link :href="show(order.id).url">Просмотр</Link>
+                    </Button>
+                </li>
+                <li
+                    v-if="orders.data.length === 0"
+                    class="px-4 py-8 text-center text-muted-foreground"
+                >
+                    Заказы не найдены.
+                </li>
+            </ul>
         </div>
 
         <div v-if="orders.links.length > 3" class="flex flex-wrap gap-1">
