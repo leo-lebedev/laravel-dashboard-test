@@ -75,6 +75,24 @@ const estimatedTotal = computed(() =>
     }, 0),
 );
 
+const pageTitle = computed(() =>
+    isEdit ? `Заказ #${props.order?.id} — позиции` : 'Новый заказ',
+);
+
+const headingTitle = computed(() =>
+    isEdit ? `Позиции заказа #${props.order?.id}` : 'Новый заказ',
+);
+
+const pageDescription = computed(() =>
+    isEdit
+        ? 'Изменить состав заказа. Остатки будут пересчитаны.'
+        : 'Создать заказ для клиента',
+);
+
+const submitLabel = computed(() =>
+    isEdit ? 'Сохранить позиции' : 'Создать заказ',
+);
+
 defineOptions({
     layout: {
         breadcrumbs: [
@@ -83,6 +101,10 @@ defineOptions({
         ],
     },
 });
+
+function clientLabel(client: Client): string {
+    return client.company ? `${client.name} (${client.company})` : client.name;
+}
 
 function addItem() {
     form.items.push({ product_id: '', quantity: 1 });
@@ -112,17 +134,10 @@ function submit() {
 </script>
 
 <template>
-    <Head :title="isEdit ? `Заказ #${order?.id} — позиции` : 'Новый заказ'" />
+    <Head :title="pageTitle" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-4 lg:p-6">
-        <Heading
-            :title="isEdit ? `Позиции заказа #${order?.id}` : 'Новый заказ'"
-            :description="
-                isEdit
-                    ? 'Изменить состав заказа. Остатки будут пересчитаны.'
-                    : 'Создать заказ для клиента'
-            "
-        />
+        <Heading :title="headingTitle" :description="pageDescription" />
 
         <form class="max-w-3xl space-y-6" @submit.prevent="submit">
             <div v-if="!isEdit" class="grid grid-cols-2 gap-4">
@@ -138,10 +153,7 @@ function submit() {
                                 :key="client.id"
                                 :value="String(client.id)"
                             >
-                                {{ client.name
-                                }}{{
-                                    client.company ? ` (${client.company})` : ''
-                                }}
+                                {{ clientLabel(client) }}
                             </SelectItem>
                         </SelectContent>
                     </Select>
@@ -252,7 +264,7 @@ function submit() {
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="form.processing">
-                        {{ isEdit ? 'Сохранить позиции' : 'Создать заказ' }}
+                        {{ submitLabel }}
                     </Button>
                     <Button variant="outline" as-child>
                         <Link :href="index().url">Отмена</Link>

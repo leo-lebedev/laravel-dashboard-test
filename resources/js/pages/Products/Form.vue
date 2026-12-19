@@ -65,6 +65,16 @@ defineOptions({
     },
 });
 
+function movementTypeLabel(type: string): string {
+    return movementTypeLabels[type] ?? type;
+}
+
+function movementQtyClass(movement: StockMovement): string {
+    return movement.quantity < 0
+        ? 'text-red-500 dark:text-red-400'
+        : 'text-emerald-600 dark:text-emerald-400';
+}
+
 function submit() {
     if (isEdit && props.product) {
         form.put(update(props.product.id).url);
@@ -183,18 +193,12 @@ function submit() {
                                 </td>
                                 <td class="py-2">
                                     <Badge variant="secondary">
-                                        {{
-                                            movementTypeLabels[m.type] ?? m.type
-                                        }}
+                                        {{ movementTypeLabel(m.type) }}
                                     </Badge>
                                 </td>
                                 <td
                                     class="py-2 font-medium"
-                                    :class="
-                                        m.quantity < 0
-                                            ? 'text-red-500 dark:text-red-400'
-                                            : 'text-emerald-600 dark:text-emerald-400'
-                                    "
+                                    :class="movementQtyClass(m)"
                                 >
                                     {{ m.quantity > 0 ? '+' : ''
                                     }}{{ m.quantity }}

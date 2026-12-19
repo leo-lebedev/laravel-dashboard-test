@@ -92,6 +92,10 @@ function applyFilters() {
     );
 }
 
+function orderBadgeVariant(order: Order) {
+    return statusVariant[order.status] ?? 'secondary';
+}
+
 const exportQuery = computed(() => ({
     search: search.value || undefined,
     status: status.value === 'all' ? undefined : status.value,
@@ -218,12 +222,7 @@ watchDebounced(search, applyFilters, { debounce: 400 });
                                 {{ order.user?.name ?? '—' }}
                             </td>
                             <td class="px-4 py-3">
-                                <Badge
-                                    :variant="
-                                        statusVariant[order.status] ??
-                                        'secondary'
-                                    "
-                                >
+                                <Badge :variant="orderBadgeVariant(order)">
                                     {{ orderStatusLabel(order.status) }}
                                 </Badge>
                             </td>
@@ -266,11 +265,7 @@ watchDebounced(search, applyFilters, { debounce: 400 });
                         >
                             #{{ order.id }}
                         </Link>
-                        <Badge
-                            :variant="
-                                statusVariant[order.status] ?? 'secondary'
-                            "
-                        >
+                        <Badge :variant="orderBadgeVariant(order)">
                             {{ orderStatusLabel(order.status) }}
                         </Badge>
                     </div>

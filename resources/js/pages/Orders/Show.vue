@@ -76,6 +76,12 @@ const isTerminal = computed(() =>
     ['completed', 'cancelled'].includes(props.order.status),
 );
 
+const canEditOrder = computed(() => can('orders.edit') && !isTerminal.value);
+
+const statusBadgeVariant = computed(
+    () => statusVariant[props.order.status] ?? 'secondary',
+);
+
 const paymentMethodLabels: Record<string, string> = {
     cash: 'Наличные',
     card: 'Карта',
@@ -101,6 +107,14 @@ function submitPayment() {
         preserveScroll: true,
         onSuccess: () => paymentForm.reset(),
     });
+}
+
+function paymentMethodLabel(method: string): string {
+    return paymentMethodLabels[method] ?? method;
+}
+
+function paymentDateLabel(payment: Payment): string {
+    return payment.paid_at ? formatDateTime(payment.paid_at) : '—';
 }
 
 function removePayment(payment: Payment) {
@@ -145,14 +159,7 @@ function confirmRemove() {
                 <Button variant="outline" as-child>
                     <Link :href="invoice(order.id).url">Инвойс</Link>
                 </Button>
-                <Button
-                    v-if="
-                        can('orders.edit') &&
-                        !['completed', 'cancelled'].includes(order.status)
-                    "
-                    variant="outline"
-                    as-child
-                >
+                <Button v-if="canEditOrder" variant="outline" as-child>
                     <Link :href="editOrder(order.id).url"
                         >Изменить позиции</Link
                     >
@@ -257,11 +264,7 @@ function confirmRemove() {
                             <span class="text-sm text-muted-foreground"
                                 >Статус:</span
                             >
-                            <Badge
-                                :variant="
-                                    statusVariant[order.status] ?? 'secondary'
-                                "
-                            >
+                            <Badge :variant="statusBadgeVariant">
                                 {{ orderStatusLabel(order.status) }}
                             </Badge>
                         </div>
@@ -300,26 +303,18 @@ function confirmRemove() {
                                     {{ formatPrice(payment.amount) }}
                                     <span class="text-muted-foreground">
                                         ·
-                                        {{
-                                            paymentMethodLabels[
-                                                payment.method
-                                            ] ?? payment.method
-                                        }}
+                                        {{ paymentMethodLabel(payment.method) }}
                                     </span>
                                 </div>
                                 <div class="text-xs text-muted-foreground">
-                                    {{
-                                        payment.paid_at
-                                            ? formatDateTime(payment.paid_at)
-                                            : '—'
-                                    }}
+                                    {{ paymentDateLabel(payment) }}
                                     <span v-if="payment.note">
                                         · {{ payment.note }}</span
                                     >
                                 </div>
                             </div>
                             <Button
-                                v-if="can('orders.edit') && !isTerminal"
+                                v-if="canEditOrder"
                                 variant="ghost"
                                 size="sm"
                                 class="shrink-0 text-destructive"
@@ -336,7 +331,7 @@ function confirmRemove() {
                         </p>
 
                         <form
-                            v-if="can('orders.edit') && !isTerminal"
+                            v-if="canEditOrder"
                             class="space-y-2 border-t border-border/40 pt-3"
                             @submit.prevent="submitPayment"
                         >
@@ -364,9 +359,7 @@ function confirmRemove() {
                                                 :key="m"
                                                 :value="m"
                                             >
-                                                {{
-                                                    paymentMethodLabels[m] ?? m
-                                                }}
+                                                {{ paymentMethodLabel(m) }}
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
@@ -398,7 +391,7 @@ function confirmRemove() {
                     </CardContent>
                 </Card>
 
-                <Card v-if="can('orders.edit') && !isTerminal">
+                <Card v-if="canEditOrder">
                     <CardHeader>
                         <CardTitle>Обновить</CardTitle>
                     </CardHeader>

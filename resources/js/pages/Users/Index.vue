@@ -61,6 +61,21 @@ function roleLabel(name: string): string {
     return roleLabels[name] ?? name;
 }
 
+function canEditUser(user: User): boolean {
+    return user.id !== currentUserId && canEdit;
+}
+
+function selectedRole(user: User): string {
+    return pendingRoles.value[user.id] ?? currentRole(user);
+}
+
+function isRoleSaveDisabled(user: User): boolean {
+    return (
+        !pendingRoles.value[user.id] ||
+        pendingRoles.value[user.id] === currentRole(user)
+    );
+}
+
 function saveRole(user: User) {
     const role = pendingRoles.value[user.id];
     if (!role || role === currentRole(user)) {
@@ -124,14 +139,11 @@ function saveRole(user: User) {
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <div
-                                    v-if="user.id !== currentUserId && canEdit"
+                                    v-if="canEditUser(user)"
                                     class="flex justify-end gap-2"
                                 >
                                     <Select
-                                        :model-value="
-                                            pendingRoles[user.id] ??
-                                            currentRole(user)
-                                        "
+                                        :model-value="selectedRole(user)"
                                         @update:model-value="
                                             (v) =>
                                                 (pendingRoles[user.id] =
@@ -153,11 +165,7 @@ function saveRole(user: User) {
                                     </Select>
                                     <Button
                                         size="sm"
-                                        :disabled="
-                                            !pendingRoles[user.id] ||
-                                            pendingRoles[user.id] ===
-                                                currentRole(user)
-                                        "
+                                        :disabled="isRoleSaveDisabled(user)"
                                         @click="saveRole(user)"
                                     >
                                         Сохранить
@@ -214,14 +222,9 @@ function saveRole(user: User) {
                             <dd>{{ formatDate(user.created_at) }}</dd>
                         </div>
                     </dl>
-                    <div
-                        v-if="user.id !== currentUserId && canEdit"
-                        class="flex gap-2"
-                    >
+                    <div v-if="canEditUser(user)" class="flex gap-2">
                         <Select
-                            :model-value="
-                                pendingRoles[user.id] ?? currentRole(user)
-                            "
+                            :model-value="selectedRole(user)"
                             @update:model-value="
                                 (v) => (pendingRoles[user.id] = String(v))
                             "
@@ -241,10 +244,7 @@ function saveRole(user: User) {
                         </Select>
                         <Button
                             size="sm"
-                            :disabled="
-                                !pendingRoles[user.id] ||
-                                pendingRoles[user.id] === currentRole(user)
-                            "
+                            :disabled="isRoleSaveDisabled(user)"
                             @click="saveRole(user)"
                         >
                             Сохранить

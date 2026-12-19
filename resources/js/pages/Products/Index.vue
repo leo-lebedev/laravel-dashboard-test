@@ -93,6 +93,18 @@ defineOptions({
     },
 });
 
+function stockBadgeVariant(product: Product) {
+    return product.stock <= 5 ? 'destructive' : 'secondary';
+}
+
+function activeBadgeVariant(product: Product) {
+    return product.is_active ? 'default' : 'outline';
+}
+
+function activeLabel(product: Product) {
+    return product.is_active ? 'Активен' : 'Неактивен';
+}
+
 const deleteTarget = ref<Product | null>(null);
 
 function remove(product: Product) {
@@ -199,29 +211,13 @@ function confirmRemove() {
                                 {{ formatPrice(product.price) }}
                             </td>
                             <td class="px-4 py-3">
-                                <Badge
-                                    :variant="
-                                        product.stock <= 5
-                                            ? 'destructive'
-                                            : 'secondary'
-                                    "
-                                >
+                                <Badge :variant="stockBadgeVariant(product)">
                                     {{ product.stock }}
                                 </Badge>
                             </td>
                             <td class="px-4 py-3">
-                                <Badge
-                                    :variant="
-                                        product.is_active
-                                            ? 'default'
-                                            : 'outline'
-                                    "
-                                >
-                                    {{
-                                        product.is_active
-                                            ? 'Активен'
-                                            : 'Неактивен'
-                                    }}
+                                <Badge :variant="activeBadgeVariant(product)">
+                                    {{ activeLabel(product) }}
                                 </Badge>
                             </td>
                             <td class="px-4 py-3 text-right">
@@ -276,10 +272,8 @@ function confirmRemove() {
                         <span v-else class="font-display font-medium">
                             {{ product.name }}
                         </span>
-                        <Badge
-                            :variant="product.is_active ? 'default' : 'outline'"
-                        >
-                            {{ product.is_active ? 'Активен' : 'Неактивен' }}
+                        <Badge :variant="activeBadgeVariant(product)">
+                            {{ activeLabel(product) }}
                         </Badge>
                     </div>
                     <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -298,13 +292,7 @@ function confirmRemove() {
                                 Остаток
                             </dt>
                             <dd>
-                                <Badge
-                                    :variant="
-                                        product.stock <= 5
-                                            ? 'destructive'
-                                            : 'secondary'
-                                    "
-                                >
+                                <Badge :variant="stockBadgeVariant(product)">
                                     {{ product.stock }}
                                 </Badge>
                             </dd>

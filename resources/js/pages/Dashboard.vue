@@ -126,9 +126,53 @@ const statusTotal = computed(() =>
     Object.values(props.ordersByStatus).reduce((sum, count) => sum + count, 0),
 );
 
+const hasLowStockProducts = computed(() => props.lowStockProducts.length > 0);
+
+const hasMoreLowStockProducts = computed(
+    () => props.stats.low_stock > props.lowStockProducts.length,
+);
+
+const lowStockRemaining = computed(
+    () => props.stats.low_stock - props.lowStockProducts.length,
+);
+
+const lowStockCardBorderClass = computed(() =>
+    props.stats.low_stock > 0
+        ? 'border-amber-400/30 dark:border-amber-300/30'
+        : '',
+);
+
+const lowStockIconClass = computed(() =>
+    props.stats.low_stock > 0
+        ? 'bg-gradient-to-br from-amber-400/20 to-orange-500/20 text-amber-500 dark:text-amber-300'
+        : 'bg-muted text-muted-foreground',
+);
+
+const lowStockValueClass = computed(() =>
+    props.stats.low_stock > 0
+        ? 'text-amber-500 dark:text-amber-300'
+        : 'text-foreground',
+);
+
+function statusBarColor(status: string): string {
+    return STATUS_BAR_COLORS[status] ?? 'bg-muted-foreground';
+}
+
+function orderStatusBadgeClass(status: string): string {
+    if (status === 'completed') {
+        return 'border-emerald-400/30 bg-emerald-400/10 text-emerald-600 dark:text-emerald-300';
+    }
+    if (status === 'cancelled') {
+        return 'border-red-400/30 bg-red-400/10 text-red-600 dark:text-red-300';
+    }
+    return 'border-border bg-muted/60 text-muted-foreground';
+}
+
 const page = usePage();
 const permissions = computed(() => page.props.auth.permissions as string[]);
 const can = (permission: string) => permissions.value.includes(permission);
+
+const canViewOrders = computed(() => can('orders.view'));
 
 const ordersByStatusUrl = (status: string) =>
     ordersIndex({ query: { status } }).url;
@@ -207,9 +251,7 @@ const ordersByStatusUrl = (status: string) =>
                 :class="[
                     glass,
                     'relative animate-in overflow-hidden p-6 duration-700 fill-mode-both fade-in slide-in-from-bottom-4',
-                    stats.low_stock > 0
-                        ? 'border-amber-400/30 dark:border-amber-300/30'
-                        : '',
+                    lowStockCardBorderClass,
                 ]"
                 style="animation-delay: 175ms"
             >
@@ -217,9 +259,7 @@ const ordersByStatusUrl = (status: string) =>
                     <div
                         :class="[
                             'flex h-10 w-10 items-center justify-center rounded-xl',
-                            stats.low_stock > 0
-                                ? 'bg-gradient-to-br from-amber-400/20 to-orange-500/20 text-amber-500 dark:text-amber-300'
-                                : 'bg-muted text-muted-foreground',
+                            lowStockIconClass,
                         ]"
                     >
                         <TriangleAlert class="h-5 w-5" />
@@ -240,14 +280,12 @@ const ordersByStatusUrl = (status: string) =>
                 <p
                     :class="[
                         'mt-4 font-display text-4xl font-semibold sm:text-5xl',
-                        stats.low_stock > 0
-                            ? 'text-amber-500 dark:text-amber-300'
-                            : 'text-foreground',
+                        lowStockValueClass,
                     ]"
                 >
                     {{ stats.low_stock }}
                 </p>
-                <ul v-if="lowStockProducts.length > 0" class="mt-4 space-y-2">
+                <ul v-if="hasLowStockProducts" class="mt-4 space-y-2">
                     <li
                         v-for="product in lowStockProducts"
                         :key="product.id"
@@ -271,10 +309,10 @@ const ordersByStatusUrl = (status: string) =>
                         </span>
                     </li>
                     <li
-                        v-if="stats.low_stock > lowStockProducts.length"
+                        v-if="hasMoreLowStockProducts"
                         class="text-xs text-muted-foreground"
                     >
-                        и ещё {{ stats.low_stock - lowStockProducts.length }}…
+                        и ещё {{ lowStockRemaining }}…
                     </li>
                 </ul>
                 <p v-else class="mt-1 text-xs text-muted-foreground">
@@ -341,17 +379,16 @@ const ordersByStatusUrl = (status: string) =>
                     class="mt-5 flex h-3 w-full overflow-hidden rounded-full bg-muted"
                 >
                     <component
-                        :is="can('orders.view') ? Link : 'div'"
+                        :is="canViewOrders ? Link : 'div'"
                         v-for="seg in statusSegments"
                         :key="seg.status"
                         :href="
-                            can('orders.view')
+                            canViewOrders
                                 ? ordersByStatusUrl(seg.status)
                                 : undefined
                         "
                         :class="[
-                            STATUS_BAR_COLORS[seg.status] ??
-                                'bg-muted-foreground',
+                            statusBarColor(seg.status),
                             'block h-full transition-all duration-700',
                         ]"
                         :style="{ width: `${seg.pct}%` }"
@@ -361,11 +398,11 @@ const ordersByStatusUrl = (status: string) =>
 
                 <div class="mt-5 space-y-2.5">
                     <component
-                        :is="can('orders.view') ? Link : 'div'"
+                        :is="canViewOrders ? Link : 'div'"
                         v-for="seg in statusSegments"
                         :key="seg.status"
                         :href="
-                            can('orders.view')
+                            canViewOrders
                                 ? ordersByStatusUrl(seg.status)
                                 : undefined
                         "
@@ -373,10 +410,7 @@ const ordersByStatusUrl = (status: string) =>
                     >
                         <span
                             class="h-2.5 w-2.5 shrink-0 rounded-full"
-                            :class="
-                                STATUS_BAR_COLORS[seg.status] ??
-                                'bg-muted-foreground'
-                            "
+                            :class="statusBarColor(seg.status)"
                         />
                         <span class="flex-1 text-muted-foreground">
                             {{ orderStatusLabel(seg.status) }}
@@ -435,15 +469,9 @@ const ordersByStatusUrl = (status: string) =>
                                 <td class="px-4 py-3">
                                     <span
                                         class="inline-flex items-center justify-center rounded-full border px-2.5 py-0.5 text-center text-xs font-medium"
-                                        :class="{
-                                            'border-emerald-400/30 bg-emerald-400/10 text-emerald-600 dark:text-emerald-300':
-                                                order.status === 'completed',
-                                            'border-red-400/30 bg-red-400/10 text-red-600 dark:text-red-300':
-                                                order.status === 'cancelled',
-                                            'border-border bg-muted/60 text-muted-foreground':
-                                                order.status !== 'completed' &&
-                                                order.status !== 'cancelled',
-                                        }"
+                                        :class="
+                                            orderStatusBadgeClass(order.status)
+                                        "
                                     >
                                         {{ orderStatusLabel(order.status) }}
                                     </span>

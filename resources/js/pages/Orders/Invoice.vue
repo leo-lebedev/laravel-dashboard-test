@@ -60,6 +60,14 @@ defineOptions({
     },
 });
 
+function paymentMethodLabel(method: string): string {
+    return methodLabels[method] ?? method;
+}
+
+function paymentDateLabel(payment: Payment): string {
+    return payment.paid_at ? formatDateTime(payment.paid_at) : '—';
+}
+
 function print() {
     window.print();
 }
@@ -190,17 +198,10 @@ function print() {
                             class="border-b border-neutral-100 dark:border-neutral-800"
                         >
                             <td class="py-2">
-                                {{
-                                    payment.paid_at
-                                        ? formatDateTime(payment.paid_at)
-                                        : '—'
-                                }}
+                                {{ paymentDateLabel(payment) }}
                             </td>
                             <td class="py-2">
-                                {{
-                                    methodLabels[payment.method] ??
-                                    payment.method
-                                }}
+                                {{ paymentMethodLabel(payment.method) }}
                             </td>
                             <td class="py-2 text-right font-medium">
                                 {{ formatPrice(payment.amount) }}
